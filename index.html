@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medical 3D Imaging Tool</title>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <h1>Medical 3D Imaging Tool</h1>
+            <p>Simple prototype with Webpack-dev-server and Cornerstone3D</p>
+        </header>
+        
+        <main class="main">
+            <div class="controls">
+                <div class="file-upload">
+                    <label for="dicom-file" class="upload-btn">
+                        Upload DICOM File
+                        <input type="file" id="dicom-file" accept=".dcm,.dicom" multiple style="display: none;">
+                    </label>
+                </div>
+                
+                <div class="tools">
+                    <button id="pan-tool" class="tool-btn active">Pan</button>
+                    <button id="zoom-tool" class="tool-btn">Zoom</button>
+                    <button id="window-level-tool" class="tool-btn">Window/Level</button>
+                    <button id="length-tool" class="tool-btn">Measure</button>
+                </div>
+            </div>
+            
+            <div class="viewer-container">
+                <div id="cornerstone-viewport" class="viewport">
+                    <div class="loading-message">
+                        Upload a DICOM file to begin viewing
+                    </div>
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <div id="image-info" class="image-info">
+                    <h3>Image Information</h3>
+                    <div class="info-item">
+                        <span class="label">Patient:</span>
+                        <span id="patient-name" class="value">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="label">Study Date:</span>
+                        <span id="study-date" class="value">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="label">Modality:</span>
+                        <span id="modality" class="value">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="label">Dimensions:</span>
+                        <span id="dimensions" class="value">-</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+        
+        <footer class="footer">
+            <p>Research prototype - Hot Module Replacement enabled for development</p>
+        </footer>
+    </div>
+</body>
+</html>
