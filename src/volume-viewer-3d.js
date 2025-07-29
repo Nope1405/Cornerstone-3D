@@ -4,7 +4,8 @@
  */
 
 import * as cornerstone from '@cornerstonejs/core';
-import { volumeLoader } from '@cornerstonejs/core';
+import * as cornerstoneTools from '@cornerstonejs/tools';
+import { volumeLoader, setVolumesForViewports, CONSTANTS } from '@cornerstonejs/core';
 import { Enums } from '@cornerstonejs/core';
 
 class VolumeViewer3D {
@@ -14,7 +15,9 @@ class VolumeViewer3D {
         this.viewport = null;
         this.viewportId = 'CT_VOLUME_3D';
         this.renderingEngineId = 'myVolumeRenderingEngine';
-        this.volumeId = 'CT_VOLUME_ID';
+        this.volumeName = 'CT_VOLUME_ID';
+        this.volumeLoaderScheme = 'cornerstoneStreamingImageVolume';
+        this.volumeId = `${this.volumeLoaderScheme}:${this.volumeName}`;
         this.isInitialized = false;
         this.currentVolumeData = null;
     }
@@ -26,9 +29,10 @@ class VolumeViewer3D {
         try {
             console.log('Initializing Cornerstone3D volume viewer...');
             
-            // Initialize Cornerstone3D FIRST before creating rendering engine
+            // Initialize Cornerstone3D and Tools
             await cornerstone.init();
-            console.log('Cornerstone3D core initialized');
+            await cornerstoneTools.init();
+            console.log('Cornerstone3D core and tools initialized');
             
             // Get the container element
             const container = document.getElementById(this.containerId);
@@ -47,20 +51,24 @@ class VolumeViewer3D {
             viewportElement.style.position = 'relative';
             container.appendChild(viewportElement);
 
-            // Create rendering engine AFTER cornerstone.init()
+            // Create rendering engine
             this.renderingEngine = new cornerstone.RenderingEngine(this.renderingEngineId);
             console.log('Rendering engine created');
 
-            // FIX: Use correct viewport type for v3.31
-            const viewportInput = {
+            // Create viewport input configuration
+            const viewportInputArray = [{
                 viewportId: this.viewportId,
+                type: Enums.ViewportType.VOLUME_3D,
                 element: viewportElement,
-                type: Enums.ViewportType.VOLUME_3D, // Changed to VOLUME_3D which supports volumes
-            };
+                defaultOptions: {
+                    orientation: Enums.OrientationAxis.CORONAL,
+                    background: CONSTANTS.BACKGROUND_COLORS.slicer3D || [0.2, 0.3, 0.4],
+                },
+            }];
 
-            // Enable the viewport
-            this.renderingEngine.enableElement(viewportInput);
-            console.log('Viewport enabled');
+            // Set viewports
+            this.renderingEngine.setViewports(viewportInputArray);
+            console.log('Viewport configured');
 
             // Get viewport reference
             this.viewport = this.renderingEngine.getViewport(this.viewportId);
@@ -96,21 +104,24 @@ class VolumeViewer3D {
 
             // Remove any existing volume first
             try {
-                const volumeExists = cornerstone.cache.getVolume(this.volumeId);
-                if (volumeExists) {
+                const existingVolume = cornerstone.cache.getVolume(this.volumeId);
+                if (existingVolume) {
                     cornerstone.cache.removeVolumeLoadObject(this.volumeId);
                 }
             } catch (e) {
                 console.log('No existing volume to remove');
             }
 
-            // Create volume using the volumeLoader
-            const volume = await volumeLoader.createAndCacheVolumeFromImages(
-                this.volumeId,
-                imageIds
-            );
+            // Create volume using the proper volumeLoader method
+            const volume = await volumeLoader.createAndCacheVolume(this.volumeId, {
+                imageIds,
+            });
 
             console.log('Volume created successfully:', volume);
+
+            // Load the volume
+            await volume.load();
+            console.log('Volume loaded');
 
             // Store current volume data
             this.currentVolumeData = {
@@ -119,22 +130,22 @@ class VolumeViewer3D {
                 metadata: metadata
             };
 
-            // FIX: Set the volume on the viewport using the correct API for ORTHOGRAPHIC viewport
-            await this.viewport.setVolumes([
-                {
-                    volumeId: this.volumeId,
-                    callback: this.setupVolumeProperties.bind(this)
-                }
-            ]);
+            // Set volumes for viewports using the proper API
+            await setVolumesForViewports(
+                this.renderingEngine,
+                [{ volumeId: this.volumeId }],
+                [this.viewportId]
+            );
 
-            // Set viewport orientation for volume viewing
-            this.viewport.setOrientation(Enums.OrientationAxis.CORONAL);
+            console.log('Volume set on viewport');
+
+            // Set initial properties
+            this.viewport.setProperties({
+                preset: 'CT-Bone'
+            });
 
             // Render the viewport
             this.viewport.render();
-
-            // Set up initial camera position for 3D viewing
-            this.setupInitialCamera();
 
             // Hide loading message and show success
             this.hideMessage();
@@ -150,123 +161,6 @@ class VolumeViewer3D {
             this.hideMessage();
             this.showError(`Failed to display volume: ${error.message}`);
             throw error;
-        }
-    }
-
-    /**
-     * Setup volume properties for 3D rendering
-     * @param {Object} param - Volume actor parameters
-     */
-    setupVolumeProperties({ volumeActor }) {
-        console.log('Setting up volume properties...');
-        
-        try {
-            // Get volume property
-            const volumeProperty = volumeActor.getProperty();
-            
-            // Better opacity transfer function for medical imaging
-            const opacityFunction = volumeProperty.getScalarOpacity(0);
-            opacityFunction.removeAllPoints();
-            
-            // Soft tissue window values - more visible for 3D
-            opacityFunction.addPoint(-1000, 0.0);  // Air
-            opacityFunction.addPoint(-800, 0.0);   // Lung
-            opacityFunction.addPoint(-300, 0.1);   // Fat
-            opacityFunction.addPoint(-100, 0.2);   // Soft tissue
-            opacityFunction.addPoint(100, 0.4);    // Muscle
-            opacityFunction.addPoint(300, 0.6);    // Dense tissue
-            opacityFunction.addPoint(1000, 0.8);   // Bone
-            opacityFunction.addPoint(3000, 1.0);   // Very dense
-            
-            // Better color transfer function for CT - brighter for visibility
-            const colorFunction = volumeProperty.getRGBTransferFunction(0);
-            colorFunction.removeAllPoints();
-            
-            // Enhanced CT color mapping for better visibility
-            colorFunction.addRGBPoint(-1000, 0.0, 0.0, 0.0);  // Black for air
-            colorFunction.addRGBPoint(-800, 0.1, 0.1, 0.2);   // Dark blue for lung
-            colorFunction.addRGBPoint(-300, 0.4, 0.4, 0.2);   // Brown for fat
-            colorFunction.addRGBPoint(-100, 0.6, 0.4, 0.4);   // Pink for soft tissue
-            colorFunction.addRGBPoint(100, 0.8, 0.6, 0.6);    // Light red for muscle
-            colorFunction.addRGBPoint(300, 0.9, 0.8, 0.7);    // Light for dense tissue
-            colorFunction.addRGBPoint(1000, 1.0, 1.0, 0.9);   // Yellow-white for bone
-            colorFunction.addRGBPoint(3000, 1.0, 1.0, 1.0);   // Pure white for very dense
-
-            // Set rendering mode to volume rendering
-            const mapper = volumeActor.getMapper();
-            if (mapper.setBlendModeToComposite) {
-                mapper.setBlendModeToComposite();
-            }
-            
-            console.log('Volume properties configured successfully');
-            
-        } catch (error) {
-            console.error('Error setting up volume properties:', error);
-        }
-    }
-
-    /**
-     * Setup initial camera for 3D viewing
-     */
-    setupInitialCamera() {
-        if (!this.viewport) return;
-
-        try {
-            // For ORTHOGRAPHIC viewport, we need to set it up differently
-            console.log('Setting up initial camera for volume viewing');
-            
-            // Reset camera first
-            this.viewport.resetCamera();
-            
-            // Set camera properties for better volume visualization
-            const camera = this.viewport.getCamera();
-            
-            // Set parallel projection for orthographic view
-            camera.parallelProjection = true;
-            
-            // Adjust camera position for better volume view
-            const volume = cornerstone.cache.getVolume(this.volumeId);
-            if (volume) {
-                const { imageData } = volume;
-                const bounds = imageData.getBounds();
-                
-                // Calculate center and size
-                const center = [
-                    (bounds[0] + bounds[1]) / 2,
-                    (bounds[2] + bounds[3]) / 2,
-                    (bounds[4] + bounds[5]) / 2
-                ];
-                
-                // Set camera to look at the volume
-                camera.focalPoint = center;
-                camera.viewUp = [0, 0, 1];
-                
-                // Position camera to show the volume
-                const maxDim = Math.max(
-                    bounds[1] - bounds[0],
-                    bounds[3] - bounds[2],
-                    bounds[5] - bounds[4]
-                );
-                
-                camera.position = [
-                    center[0] + maxDim,
-                    center[1] + maxDim,
-                    center[2] + maxDim
-                ];
-                
-                // Set parallel scale for orthographic projection
-                camera.parallelScale = maxDim;
-            }
-            
-            this.viewport.setCamera(camera);
-            this.viewport.render();
-            
-            console.log('Initial camera setup completed');
-            
-        } catch (error) {
-            console.error('Error setting up initial camera:', error);
-            // Fallback to reset camera
-            this.resetCamera();
         }
     }
 
@@ -315,19 +209,27 @@ class VolumeViewer3D {
                 const mapper = volumeActor.getMapper();
                 
                 // Set rendering mode based on selection
-                if (mapper.setBlendModeToComposite) {
+                if (mapper) {
                     switch (mode) {
                         case 'VR':
-                            mapper.setBlendModeToComposite();
+                            if (mapper.setBlendModeToComposite) {
+                                mapper.setBlendModeToComposite();
+                            }
                             break;
                         case 'MIP':
-                            mapper.setBlendModeToMaximumIntensity();
+                            if (mapper.setBlendModeToMaximumIntensity) {
+                                mapper.setBlendModeToMaximumIntensity();
+                            }
                             break;
                         case 'MinIP':
-                            mapper.setBlendModeToMinimumIntensity();
+                            if (mapper.setBlendModeToMinimumIntensity) {
+                                mapper.setBlendModeToMinimumIntensity();
+                            }
                             break;
                         default:
-                            mapper.setBlendModeToComposite();
+                            if (mapper.setBlendModeToComposite) {
+                                mapper.setBlendModeToComposite();
+                            }
                     }
                     
                     this.viewport.render();
@@ -339,7 +241,7 @@ class VolumeViewer3D {
                         select.value = mode;
                     }
                 } else {
-                    console.warn('Volume mapper does not support blend modes');
+                    console.warn('Volume mapper not available');
                 }
             }
         } catch (error) {
@@ -368,15 +270,17 @@ class VolumeViewer3D {
                 const opacityFunction = volumeProperty.getScalarOpacity(0);
                 opacityFunction.removeAllPoints();
                 
-                // Scale the opacity values for better visibility
+                // Scale the opacity values based on input
+                const scale = opacity;
+                opacityFunction.addPoint(-3024, 0.0);
                 opacityFunction.addPoint(-1000, 0.0);
-                opacityFunction.addPoint(-800, 0.0);
-                opacityFunction.addPoint(-300, opacity * 0.1);
-                opacityFunction.addPoint(-100, opacity * 0.2);
-                opacityFunction.addPoint(100, opacity * 0.4);
-                opacityFunction.addPoint(300, opacity * 0.6);
-                opacityFunction.addPoint(1000, opacity * 0.8);
-                opacityFunction.addPoint(3000, opacity);
+                opacityFunction.addPoint(-500, 0.0);
+                opacityFunction.addPoint(-200, scale * 0.1);
+                opacityFunction.addPoint(-50, scale * 0.3);
+                opacityFunction.addPoint(150, scale * 0.6);
+                opacityFunction.addPoint(500, scale * 0.8);
+                opacityFunction.addPoint(1500, scale * 1.0);
+                opacityFunction.addPoint(3071, scale * 1.0);
                 
                 this.viewport.render();
                 console.log('Volume opacity set to:', opacity);
