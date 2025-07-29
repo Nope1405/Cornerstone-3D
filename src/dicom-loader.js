@@ -5,6 +5,7 @@
 
 import * as cornerstone from '@cornerstonejs/core';
 import * as cornerstoneDICOMImageLoader from '@cornerstonejs/dicom-image-loader';
+import * as dicomParser from 'dicom-parser';
 
 class DicomLoader {
     constructor() {
@@ -18,6 +19,7 @@ class DicomLoader {
         try {
             // Configure DICOM Image Loader
             cornerstoneDICOMImageLoader.external.cornerstone = cornerstone;
+            cornerstoneDICOMImageLoader.external.dicomParser = dicomParser;
             
             // Configure web workers for parsing DICOM files
             const config = {
@@ -181,32 +183,75 @@ class DicomLoader {
         };
 
         try {
-            // Try to get metadata from the image data
-            if (image.data && image.data.string) {
-                const dataString = image.data.string;
+            // Try to get metadata from the image data using cornerstone metadata providers
+            const imageId = image.imageId;
+            
+            if (imageId) {
+                // Use Cornerstone's metadata providers to get DICOM data
+                const generalImageModule = cornerstone.metaData.get('generalImageModule', imageId);
+                const patientModule = cornerstone.metaData.get('patientModule', imageId);
+                const generalStudyModule = cornerstone.metaData.get('generalStudyModule', imageId);
+                const imagePixelModule = cornerstone.metaData.get('imagePixelModule', imageId);
                 
-                // Extract patient name (tag 0010,0010)
-                if (dataString('x00100010')) {
-                    metadata.patientName = dataString('x00100010') || 'Unknown';
+                // Extract patient name
+                if (patientModule && patientModule.patientName) {
+                    metadata.patientName = patientModule.patientName;
                 }
                 
-                // Extract study date (tag 0008,0020)
-                if (dataString('x00080020')) {
-                    metadata.studyDate = dataString('x00080020') || 'Unknown';
+                // Extract study date
+                if (generalStudyModule && generalStudyModule.studyDate) {
+                    metadata.studyDate = generalStudyModule.studyDate;
                 }
                 
-                // Extract modality (tag 0008,0060)
-                if (dataString('x00080060')) {
-                    metadata.modality = dataString('x00080060') || 'Unknown';
+                // Extract modality
+                if (generalImageModule && generalImageModule.modality) {
+                    metadata.modality = generalImageModule.modality;
                 }
                 
-                // Extract pixel spacing (tag 0028,0030)
-                if (dataString('x00280030')) {
-                    metadata.pixelSpacing = dataString('x00280030') || 'Unknown';
+                // Extract pixel spacing
+                if (imagePixelModule && imagePixelModule.pixelSpacing) {
+                    const spacing = imagePixelModule.pixelSpacing;
+                    if (Array.isArray(spacing)) {
+                        metadata.pixelSpacing = `${spacing[0]} x ${spacing[1]}`;
+                    } else {
+                        metadata.pixelSpacing = spacing.toString();
+                    }
+                }
+            }
+            
+            // Fallback: try to access data directly from image object
+            if (image.data && typeof image.data === 'object') {
+                // Check if we have direct access to DICOM elements
+                if (image.data.elements) {
+                    const elements = image.data.elements;
+                    
+                    // Patient name (0010,0010)
+                    if (elements.x00100010 && elements.x00100010.vr === 'PN') {
+                        metadata.patientName = elements.x00100010.value || 'Unknown';
+                    }
+                    
+                    // Study date (0008,0020)
+                    if (elements.x00080020 && elements.x00080020.vr === 'DA') {
+                        metadata.studyDate = elements.x00080020.value || 'Unknown';
+                    }
+                    
+                    // Modality (0008,0060)
+                    if (elements.x00080060 && elements.x00080060.vr === 'CS') {
+                        metadata.modality = elements.x00080060.value || 'Unknown';
+                    }
+                    
+                    // Pixel spacing (0028,0030)
+                    if (elements.x00280030 && elements.x00280030.vr === 'DS') {
+                        metadata.pixelSpacing = elements.x00280030.value || 'Unknown';
+                    }
                 }
             }
         } catch (error) {
             console.warn('Could not extract all metadata:', error);
+            console.warn('Available image properties:', Object.keys(image));
+            if (image.data) {
+                console.warn('Available data properties:', Object.keys(image.data));
+            }
         }
 
         return metadata;

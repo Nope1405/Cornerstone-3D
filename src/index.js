@@ -506,21 +506,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 });
 
-// Hot Module Replacement for development
-if (module.hot) {
-    module.hot.accept('./viewer.js', () => {
-        console.log('Viewer module updated');
-    });
-    
-    module.hot.accept('./dicom-loader.js', () => {
-        console.log('DICOM loader module updated');
-    });
-    
-    module.hot.accept('./tools-simple.js', () => {
-        console.log('Tools module updated');
-    });
-    
-    module.hot.accept('./styles.css', () => {
-        console.log('Styles updated');
-    });
-}
+// Note: Hot Module Replacement disabled to avoid WebSocket connection issues
+// The application will use live reload instead for development

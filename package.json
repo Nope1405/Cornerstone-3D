@@ -5,8 +5,10 @@
   "main": "src/index.js",
   "scripts": {
     "dev": "webpack serve --mode development",
+    "dev-no-ws": "webpack --mode development --watch",
     "build": "webpack --mode production",
-    "start": "npm run dev"
+    "start": "npm run dev",
+    "serve": "npm run build && npx http-server dist -p 3000 -o"
   },
   "keywords": [
     "medical",
@@ -27,9 +29,9 @@
     "style-loader": "^3.3.3"
   },
   "dependencies": {
-    "@cornerstonejs/core": "^1.50.0",
-    "@cornerstonejs/tools": "^1.50.0",
-    "@cornerstonejs/dicom-image-loader": "^1.50.0",
+    "@cornerstonejs/core": "^3.31.6",
+    "@cornerstonejs/tools": "^3.31.6",
+    "@cornerstonejs/dicom-image-loader": "^3.31.6",
     "dicom-parser": "^1.8.21"
   }
 }

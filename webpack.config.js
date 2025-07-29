@@ -9,10 +9,13 @@ module.exports = {
   
   devServer: {
     static: './dist',
-    hot: true,
+    hot: false,
+    liveReload: false,
     port: 3000,
     open: true,
-    historyApiFallback: true
+    historyApiFallback: true,
+    client: false,
+    webSocketServer: false
   },
   
   plugins: [
