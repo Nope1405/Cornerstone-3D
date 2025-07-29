@@ -27,12 +27,12 @@ class MedicalImagingApp {
             // Show loading state
             this.showAppLoading();
             
-            // Initialize components
+            // Initialize components (volume viewer will handle cornerstone.init())
             this.volumeViewer = new VolumeViewer3D('cornerstone-viewport');
             this.dicomLoader = new DicomLoader();
             this.volumeTools = new VolumeTools3D();
             
-            // Initialize 3D volume viewer
+            // Initialize 3D volume viewer (this will call cornerstone.init())
             await this.volumeViewer.initialize();
             
             // Set up event listeners
@@ -85,16 +85,15 @@ class MedicalImagingApp {
         // Volume controls
         const opacitySlider = document.getElementById('opacity-slider');
         if (opacitySlider) {
-            opacitySlider.addEventListener('input', (e) => {
-                const opacity = parseFloat(e.target.value);
-                this.setVolumeOpacity(opacity);
+            opacitySlider.addEventListener('input', (event) => {
+                this.setVolumeOpacity(parseFloat(event.target.value));
             });
         }
 
         const renderingModeSelect = document.getElementById('rendering-mode');
         if (renderingModeSelect) {
-            renderingModeSelect.addEventListener('change', (e) => {
-                this.setRenderingMode(e.target.value);
+            renderingModeSelect.addEventListener('change', (event) => {
+                this.setRenderingMode(event.target.value);
             });
         }
 
