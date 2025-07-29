@@ -1,39 +1,39 @@
 /**
  * Medical 3D Imaging Tool - Main Entry Point
- * Simple prototype with Webpack-dev-server and Cornerstone3D
+ * 3D Volume Viewer with Cornerstone3D
  */
 
 import './styles.css';
-import CornerstoneViewer from './viewer.js';
+import VolumeViewer3D from './volume-viewer-3d.js';
 import DicomLoader from './dicom-loader.js';
-import MedicalTools from './tools-simple.js';
+import VolumeTools3D from './volume-tools-3d.js';
 
 class MedicalImagingApp {
     constructor() {
-        this.viewer = null;
+        this.volumeViewer = null;
         this.dicomLoader = null;
-        this.medicalTools = null;
+        this.volumeTools = null;
         this.currentImages = [];
         this.isInitialized = false;
     }
 
     /**
-     * Initialize the application
+     * Initialize the 3D volume application
      */
     async init() {
         try {
-            console.log('Initializing Medical 3D Imaging Tool...');
+            console.log('Initializing Medical 3D Volume Imaging Tool...');
             
             // Show loading state
             this.showAppLoading();
             
             // Initialize components
-            this.viewer = new CornerstoneViewer('cornerstone-viewport');
+            this.volumeViewer = new VolumeViewer3D('cornerstone-viewport');
             this.dicomLoader = new DicomLoader();
-            this.medicalTools = new MedicalTools();
+            this.volumeTools = new VolumeTools3D();
             
-            // Initialize viewer
-            await this.viewer.initialize();
+            // Initialize 3D volume viewer
+            await this.volumeViewer.initialize();
             
             // Set up event listeners
             this.setupEventListeners();
@@ -42,14 +42,14 @@ class MedicalImagingApp {
             this.hideAppLoading();
             
             this.isInitialized = true;
-            console.log('Medical 3D Imaging Tool initialized successfully');
+            console.log('Medical 3D Volume Imaging Tool initialized successfully');
             
             // Show welcome message
-            this.showSuccessMessage('Application loaded successfully. Upload a DICOM file to begin.');
+            this.showSuccessMessage('3D Volume Viewer loaded successfully. Upload DICOM files to begin.');
             
         } catch (error) {
             console.error('Error initializing application:', error);
-            this.showErrorMessage(`Failed to initialize application: ${error.message}`);
+            this.showErrorMessage(`Failed to initialize 3D application: ${error.message}`);
         }
     }
 
@@ -65,12 +65,12 @@ class MedicalImagingApp {
             });
         }
 
-        // Tool buttons
+        // 3D Tool buttons
         const toolButtons = {
+            'rotate-tool': 'Rotate',
             'pan-tool': 'Pan',
             'zoom-tool': 'Zoom',
-            'window-level-tool': 'Window/Level',
-            'length-tool': 'Measure'
+            'opacity-tool': 'Opacity'
         };
 
         Object.entries(toolButtons).forEach(([buttonId, toolName]) => {
@@ -82,10 +82,26 @@ class MedicalImagingApp {
             }
         });
 
+        // Volume controls
+        const opacitySlider = document.getElementById('opacity-slider');
+        if (opacitySlider) {
+            opacitySlider.addEventListener('input', (e) => {
+                const opacity = parseFloat(e.target.value);
+                this.setVolumeOpacity(opacity);
+            });
+        }
+
+        const renderingModeSelect = document.getElementById('rendering-mode');
+        if (renderingModeSelect) {
+            renderingModeSelect.addEventListener('change', (e) => {
+                this.setRenderingMode(e.target.value);
+            });
+        }
+
         // Window resize
         window.addEventListener('resize', () => {
-            if (this.viewer) {
-                this.viewer.resize();
+            if (this.volumeViewer) {
+                this.volumeViewer.resize();
             }
         });
 
@@ -98,7 +114,7 @@ class MedicalImagingApp {
     }
 
     /**
-     * Handle file upload
+     * Handle file upload for volume creation
      * @param {Event} event - File input change event
      */
     async handleFileUpload(event) {
@@ -108,16 +124,16 @@ class MedicalImagingApp {
         }
 
         try {
-            console.log(`Loading ${files.length} file(s)...`);
-            this.showLoadingMessage('Processing DICOM files...');
+            console.log(`Loading ${files.length} file(s) for 3D volume...`);
+            this.showLoadingMessage('Processing DICOM files for 3D volume...');
 
             if (files.length === 1) {
-                // Single file
-                await this.loadSingleDicomFile(files[0]);
-            } else {
-                // Multiple files
-                await this.loadMultipleDicomFiles(files);
+                this.showErrorMessage('3D Volume viewer requires multiple DICOM files. Please select multiple files from the same series.');
+                return;
             }
+
+            // Load multiple files for volume creation
+            await this.loadVolumeFromFiles(files);
 
         } catch (error) {
             console.error('Error handling file upload:', error);
@@ -126,47 +142,23 @@ class MedicalImagingApp {
     }
 
     /**
-     * Load single DICOM file
-     * @param {File} file - DICOM file
-     */
-    async loadSingleDicomFile(file) {
-        try {
-            const result = await this.dicomLoader.loadDicomFile(file);
-            
-            // Display image
-            await this.viewer.displayImage(result.imageId, result.metadata);
-            
-            // Initialize tools for this viewport
-            await this.initializeToolsForViewport();
-            
-            // Store current images
-            this.currentImages = [result];
-            
-            this.showSuccessMessage(`Successfully loaded: ${file.name}`);
-            
-        } catch (error) {
-            throw new Error(`Failed to load ${file.name}: ${error.message}`);
-        }
-    }
-
-    /**
-     * Load multiple DICOM files
+     * Load volume from multiple DICOM files
      * @param {FileList} files - Multiple DICOM files
      */
-    async loadMultipleDicomFiles(files) {
+    async loadVolumeFromFiles(files) {
         try {
             const results = await this.dicomLoader.loadMultipleDicomFiles(files);
             
-            if (results.successful.length === 0) {
-                throw new Error('No DICOM files could be loaded');
+            if (results.successful.length < 2) {
+                throw new Error('Need at least 2 DICOM files to create a 3D volume');
             }
 
-            // Create image stack
+            // Create image stack for volume
             const imageIds = results.successful.map(result => result.imageId);
             const metadata = results.successful[0].metadata;
             
-            // Display image stack
-            await this.viewer.displayImageStack(imageIds, metadata);
+            // Display 3D volume
+            await this.volumeViewer.displayVolume(imageIds, metadata);
             
             // Initialize tools for this viewport
             await this.initializeToolsForViewport();
@@ -174,7 +166,7 @@ class MedicalImagingApp {
             // Store current images
             this.currentImages = results.successful;
             
-            let message = `Successfully loaded ${results.successful.length} files`;
+            let message = `Successfully created 3D volume from ${results.successful.length} files`;
             if (results.failed.length > 0) {
                 message += ` (${results.failed.length} failed)`;
                 console.warn('Failed files:', results.failed);
@@ -183,7 +175,7 @@ class MedicalImagingApp {
             this.showSuccessMessage(message);
             
         } catch (error) {
-            throw new Error(`Failed to load DICOM files: ${error.message}`);
+            throw new Error(`Failed to create 3D volume: ${error.message}`);
         }
     }
 
@@ -191,18 +183,18 @@ class MedicalImagingApp {
      * Initialize tools for the current viewport
      */
     async initializeToolsForViewport() {
-        if (!this.medicalTools || !this.viewer) {
+        if (!this.volumeTools || !this.volumeViewer) {
             return;
         }
 
         try {
-            const viewport = this.viewer.getViewport();
+            const viewport = this.volumeViewer.getViewport();
             if (viewport) {
-                await this.medicalTools.initializeTools(viewport);
-                console.log('Tools initialized for viewport');
+                await this.volumeTools.initializeTools(viewport);
+                console.log('3D volume tools initialized for viewport');
             }
         } catch (error) {
-            console.error('Error initializing tools:', error);
+            console.error('Error initializing 3D volume tools:', error);
         }
     }
 
@@ -212,8 +204,8 @@ class MedicalImagingApp {
      * @param {HTMLElement} buttonElement - Button element that was clicked
      */
     setActiveTool(toolName, buttonElement) {
-        if (!this.medicalTools) {
-            console.warn('Medical tools not initialized');
+        if (!this.volumeTools) {
+            console.warn('3D volume tools not initialized');
             return;
         }
 
@@ -222,13 +214,49 @@ class MedicalImagingApp {
             this.updateToolButtonStates(buttonElement);
             
             // Set active tool
-            this.medicalTools.setActiveTool(toolName);
+            this.volumeTools.setActiveTool(toolName);
             
-            console.log('Active tool set to:', toolName);
+            console.log('Active 3D tool set to:', toolName);
             
         } catch (error) {
-            console.error('Error setting active tool:', error);
+            console.error('Error setting active 3D tool:', error);
             this.showErrorMessage(`Failed to activate ${toolName} tool`);
+        }
+    }
+
+    /**
+     * Set volume opacity
+     * @param {number} opacity - Opacity value (0-1)
+     */
+    setVolumeOpacity(opacity) {
+        if (!this.volumeTools) {
+            console.warn('3D volume tools not initialized');
+            return;
+        }
+
+        try {
+            this.volumeTools.setVolumeOpacity(opacity);
+            console.log('Volume opacity set to:', opacity);
+        } catch (error) {
+            console.error('Error setting volume opacity:', error);
+        }
+    }
+
+    /**
+     * Set rendering mode
+     * @param {string} mode - Rendering mode ('VR', 'MIP', 'MinIP')
+     */
+    setRenderingMode(mode) {
+        if (!this.volumeTools) {
+            console.warn('3D volume tools not initialized');
+            return;
+        }
+
+        try {
+            this.volumeTools.setRenderingMode(mode);
+            console.log('Rendering mode set to:', mode);
+        } catch (error) {
+            console.error('Error setting rendering mode:', error);
         }
     }
 
@@ -258,6 +286,10 @@ class MedicalImagingApp {
 
         // Prevent default behavior for our shortcuts
         switch (event.key.toLowerCase()) {
+            case 'r':
+                event.preventDefault();
+                this.setActiveTool('Rotate', document.getElementById('rotate-tool'));
+                break;
             case 'p':
                 event.preventDefault();
                 this.setActiveTool('Pan', document.getElementById('pan-tool'));
@@ -266,21 +298,25 @@ class MedicalImagingApp {
                 event.preventDefault();
                 this.setActiveTool('Zoom', document.getElementById('zoom-tool'));
                 break;
-            case 'w':
+            case 'o':
                 event.preventDefault();
-                this.setActiveTool('Window/Level', document.getElementById('window-level-tool'));
+                this.setActiveTool('Opacity', document.getElementById('opacity-tool'));
                 break;
-            case 'm':
-                event.preventDefault();
-                this.setActiveTool('Measure', document.getElementById('length-tool'));
-                break;
-            case 'r':
+            case 'f':
                 event.preventDefault();
                 this.resetView();
                 break;
-            case 'escape':
+            case '1':
                 event.preventDefault();
-                this.clearAnnotations();
+                this.setRenderingMode('VR');
+                break;
+            case '2':
+                event.preventDefault();
+                this.setRenderingMode('MIP');
+                break;
+            case '3':
+                event.preventDefault();
+                this.setRenderingMode('MinIP');
                 break;
         }
     }
@@ -289,19 +325,9 @@ class MedicalImagingApp {
      * Reset viewport view
      */
     resetView() {
-        if (this.viewer) {
-            this.viewer.resetCamera();
-            this.showSuccessMessage('View reset');
-        }
-    }
-
-    /**
-     * Clear all annotations
-     */
-    clearAnnotations() {
-        if (this.medicalTools) {
-            this.medicalTools.clearAnnotations();
-            this.showSuccessMessage('Annotations cleared');
+        if (this.volumeViewer) {
+            this.volumeViewer.resetCamera();
+            this.showSuccessMessage('3D view reset');
         }
     }
 
@@ -442,8 +468,8 @@ class MedicalImagingApp {
             isInitialized: this.isInitialized,
             hasImages: this.currentImages.length > 0,
             imageCount: this.currentImages.length,
-            viewerReady: this.viewer?.isReady() || false,
-            toolsReady: this.medicalTools?.isInitialized || false
+            viewerReady: this.volumeViewer?.isReady() || false,
+            toolsReady: this.volumeTools?.isInitialized || false
         };
     }
 
@@ -453,22 +479,22 @@ class MedicalImagingApp {
     destroy() {
         try {
             // Destroy components
-            if (this.medicalTools) {
-                this.medicalTools.destroy();
+            if (this.volumeTools) {
+                this.volumeTools.destroy();
             }
             
-            if (this.viewer) {
-                this.viewer.destroy();
+            if (this.volumeViewer) {
+                this.volumeViewer.destroy();
             }
 
             // Clear references
-            this.medicalTools = null;
-            this.viewer = null;
+            this.volumeTools = null;
+            this.volumeViewer = null;
             this.dicomLoader = null;
             this.currentImages = [];
             this.isInitialized = false;
 
-            console.log('Medical imaging application destroyed');
+            console.log('Medical 3D imaging application destroyed');
         } catch (error) {
             console.error('Error destroying application:', error);
         }

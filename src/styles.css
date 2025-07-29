@@ -42,11 +42,11 @@ body {
 .main {
     flex: 1;
     display: grid;
-    grid-template-columns: 250px 1fr 300px;
+    grid-template-columns: 1fr 320px;
     grid-template-rows: auto 1fr;
     grid-template-areas: 
-        "controls controls controls"
-        "sidebar viewer info";
+        "controls controls"
+        "viewer info";
     gap: 1rem;
     padding: 1rem;
     max-height: calc(100vh - 120px);
@@ -56,19 +56,71 @@ body {
 .controls {
     grid-area: controls;
     background: white;
-    padding: 1rem;
+    padding: 1.5rem;
     border-radius: 8px;
     box-shadow: 0 2px 4px rgba(0,0,0,0.1);
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-start;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: 2rem;
 }
 
 .file-upload {
     display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.upload-hint {
+    font-size: 0.8rem;
+    color: #666;
+    font-style: italic;
+}
+
+.tools-3d {
+    display: flex;
+    gap: 2rem;
     align-items: center;
+    flex-wrap: wrap;
+}
+
+.tool-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.tool-group label {
+    font-weight: 600;
+    color: #555;
+    margin-right: 0.5rem;
+}
+
+.volume-controls {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.volume-controls label {
+    font-weight: 600;
+    color: #555;
+    font-size: 0.9rem;
+}
+
+.volume-controls input[type="range"] {
+    width: 80px;
+}
+
+.volume-controls select {
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 0.85rem;
 }
 
 .upload-btn {
@@ -151,15 +203,43 @@ body {
     box-shadow: 0 2px 4px rgba(0,0,0,0.1);
     padding: 1rem;
     height: fit-content;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
 }
 
-.image-info h3 {
+.volume-info h3, .shortcuts-info h4 {
     margin-bottom: 1rem;
     color: #667eea;
     font-size: 1.1rem;
     font-weight: 600;
     border-bottom: 2px solid #f0f0f0;
     padding-bottom: 0.5rem;
+}
+
+.shortcuts-info h4 {
+    font-size: 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.shortcut-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+    font-size: 0.85rem;
+}
+
+.shortcut-item .key {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 3px;
+    padding: 0.2rem 0.4rem;
+    font-family: monospace;
+    font-weight: bold;
+    color: #495057;
+    min-width: 24px;
+    text-align: center;
 }
 
 .info-item {

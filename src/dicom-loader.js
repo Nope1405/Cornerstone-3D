@@ -17,24 +17,11 @@ class DicomLoader {
      */
     initializeDicomLoader() {
         try {
-            // Configure DICOM Image Loader
-            cornerstoneDICOMImageLoader.external.cornerstone = cornerstone;
-            cornerstoneDICOMImageLoader.external.dicomParser = dicomParser;
-            
-            // Configure web workers for parsing DICOM files
-            const config = {
-                maxWebWorkers: navigator.hardwareConcurrency || 1,
-                startWebWorkersOnDemand: true,
-                taskConfiguration: {
-                    decodeTask: {
-                        initializeCodecsOnStartup: false,
-                        usePDFJS: false,
-                        strict: false
-                    }
-                }
-            };
-            
-            cornerstoneDICOMImageLoader.webWorkerManager.initialize(config);
+            // Initialize the DICOM image loader
+            cornerstoneDICOMImageLoader.init({
+                cornerstone,
+                dicomParser
+            });
             
             console.log('DICOM loader initialized successfully');
         } catch (error) {
