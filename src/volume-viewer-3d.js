@@ -88,13 +88,7 @@ class VolumeViewer3D {
             // Show loading message
             this.showMessage('Creating 3D volume...', 'loading');
 
-            // Create volume loader schema
-            const volumeLoaderSchema = cornerstone.volumeLoader.createAndCacheVolumeFromImages(
-                this.volumeId,
-                imageIds
-            );
-
-            // Wait for the volume to be created
+            // Create volume using the correct API
             const volume = await cornerstone.volumeLoader.createAndCacheVolumeFromImages(
                 this.volumeId,
                 imageIds
@@ -116,12 +110,18 @@ class VolumeViewer3D {
                         const volumeProperty = volumeActor.getProperty();
                         
                         // Set opacity transfer function
-                        const otfArray = [0, 0, 128, 0.5, 255, 1.0];
-                        volumeProperty.getScalarOpacity(0).addPointsFromArray(otfArray);
+                        const opacityFunction = volumeProperty.getScalarOpacity(0);
+                        opacityFunction.removeAllPoints();
+                        opacityFunction.addPoint(0, 0.0);
+                        opacityFunction.addPoint(128, 0.5);
+                        opacityFunction.addPoint(255, 1.0);
                         
                         // Set color transfer function (grayscale)
-                        const ctfArray = [0, 0, 0, 0, 128, 0.5, 0.5, 0.5, 255, 1, 1, 1];
-                        volumeProperty.getRGBTransferFunction(0).addPointsFromArray(ctfArray);
+                        const colorFunction = volumeProperty.getRGBTransferFunction(0);
+                        colorFunction.removeAllPoints();
+                        colorFunction.addRGBPoint(0, 0, 0, 0);
+                        colorFunction.addRGBPoint(128, 0.5, 0.5, 0.5);
+                        colorFunction.addRGBPoint(255, 1, 1, 1);
                     }
                 }
             ]);
@@ -209,9 +209,11 @@ class VolumeViewer3D {
                 const volumeProperty = volumeActor.getProperty();
                 
                 // Update scalar opacity
-                const otfArray = [0, 0, 128, opacity * 0.5, 255, opacity];
-                volumeProperty.getScalarOpacity(0).removeAllPoints();
-                volumeProperty.getScalarOpacity(0).addPointsFromArray(otfArray);
+                const opacityFunction = volumeProperty.getScalarOpacity(0);
+                opacityFunction.removeAllPoints();
+                opacityFunction.addPoint(0, 0.0);
+                opacityFunction.addPoint(128, opacity * 0.5);
+                opacityFunction.addPoint(255, opacity);
                 
                 this.viewport.render();
                 console.log('Volume opacity set to:', opacity);

@@ -265,9 +265,11 @@ class VolumeTools3D {
                 const volumeProperty = volumeActor.getProperty();
                 
                 // Update scalar opacity
-                const otfArray = [0, 0, 128, this.currentOpacity * 0.5, 255, this.currentOpacity];
-                volumeProperty.getScalarOpacity(0).removeAllPoints();
-                volumeProperty.getScalarOpacity(0).addPointsFromArray(otfArray);
+                const opacityFunction = volumeProperty.getScalarOpacity(0);
+                opacityFunction.removeAllPoints();
+                opacityFunction.addPoint(0, 0.0);
+                opacityFunction.addPoint(128, this.currentOpacity * 0.5);
+                opacityFunction.addPoint(255, this.currentOpacity);
                 
                 this.viewport.render();
                 
@@ -329,9 +331,11 @@ class VolumeTools3D {
                 const volumeProperty = volumeActor.getProperty();
                 
                 // Update scalar opacity
-                const otfArray = [0, 0, 128, this.currentOpacity * 0.5, 255, this.currentOpacity];
-                volumeProperty.getScalarOpacity(0).removeAllPoints();
-                volumeProperty.getScalarOpacity(0).addPointsFromArray(otfArray);
+                const opacityFunction = volumeProperty.getScalarOpacity(0);
+                opacityFunction.removeAllPoints();
+                opacityFunction.addPoint(0, 0.0);
+                opacityFunction.addPoint(128, this.currentOpacity * 0.5);
+                opacityFunction.addPoint(255, this.currentOpacity);
                 
                 this.viewport.render();
                 console.log('Volume opacity set to:', this.currentOpacity);
