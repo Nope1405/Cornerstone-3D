@@ -97,6 +97,37 @@ class MedicalImagingApp {
             });
         }
 
+        // 3D Controls
+        const resetCameraBtn = document.getElementById('reset-camera');
+        if (resetCameraBtn) {
+            resetCameraBtn.addEventListener('click', () => {
+                if (this.volumeViewer && this.volumeViewer.isReady()) {
+                    this.volumeViewer.resetCamera();
+                    this.showSuccessMessage('Camera view reset');
+                }
+            });
+        }
+
+        const randomRotationBtn = document.getElementById('random-rotation');
+        if (randomRotationBtn) {
+            randomRotationBtn.addEventListener('click', () => {
+                if (this.volumeViewer && this.volumeViewer.isReady()) {
+                    this.volumeViewer.applyRandomRotation();
+                    this.showSuccessMessage('Applied random rotation');
+                }
+            });
+        }
+
+        const enableRotationCheckbox = document.getElementById('enable-rotation');
+        if (enableRotationCheckbox) {
+            enableRotationCheckbox.addEventListener('change', (e) => {
+                if (this.volumeViewer && this.volumeViewer.isReady()) {
+                    this.volumeViewer.setRotationEnabled(e.target.checked);
+                    this.showSuccessMessage(e.target.checked ? 'Rotation enabled' : 'Rotation disabled');
+                }
+            });
+        }
+
         // Window resize
         window.addEventListener('resize', () => {
             if (this.volumeViewer) {

@@ -8,6 +8,9 @@ import * as cornerstoneTools from '@cornerstonejs/tools';
 import { volumeLoader, setVolumesForViewports, CONSTANTS } from '@cornerstonejs/core';
 import { Enums } from '@cornerstonejs/core';
 
+const { ToolGroupManager, Enums: csToolsEnums } = cornerstoneTools;
+const { MouseBindings } = csToolsEnums;
+
 class VolumeViewer3D {
     constructor(containerId) {
         this.containerId = containerId;
@@ -18,6 +21,8 @@ class VolumeViewer3D {
         this.volumeName = 'CT_VOLUME_ID';
         this.volumeLoaderScheme = 'cornerstoneStreamingImageVolume';
         this.volumeId = `${this.volumeLoaderScheme}:${this.volumeName}`;
+        this.toolGroupId = 'VOLUME_3D_TOOL_GROUP';
+        this.toolGroup = null;
         this.isInitialized = false;
         this.currentVolumeData = null;
     }
@@ -33,6 +38,9 @@ class VolumeViewer3D {
             await cornerstone.init();
             await cornerstoneTools.init();
             console.log('Cornerstone3D core and tools initialized');
+
+            // Create tool group for 3D viewport interactions
+            this.setupToolGroup();
             
             // Get the container element
             const container = document.getElementById(this.containerId);
@@ -49,6 +57,8 @@ class VolumeViewer3D {
             viewportElement.style.height = '100%';
             viewportElement.style.backgroundColor = '#000';
             viewportElement.style.position = 'relative';
+            // FIX: Disable context menu for better interaction
+            viewportElement.oncontextmenu = () => false;
             container.appendChild(viewportElement);
 
             // Create rendering engine
@@ -73,6 +83,9 @@ class VolumeViewer3D {
             // Get viewport reference
             this.viewport = this.renderingEngine.getViewport(this.viewportId);
 
+            // FIX: Add viewport to tool group for interaction
+            this.toolGroup.addViewport(this.viewportId, this.renderingEngineId);
+
             this.isInitialized = true;
             console.log('Cornerstone3D volume viewer initialized successfully');
 
@@ -83,6 +96,57 @@ class VolumeViewer3D {
             console.error('Error initializing Cornerstone3D volume viewer:', error);
             this.showError(`Failed to initialize 3D viewer: ${error.message}`);
             throw error;
+        }
+    }
+
+    /**
+     * Setup tool group for 3D viewport interactions
+     */
+    setupToolGroup() {
+        try {
+            // Check if tool group already exists
+            let existingToolGroup;
+            try {
+                existingToolGroup = ToolGroupManager.getToolGroup(this.toolGroupId);
+                if (existingToolGroup) {
+                    ToolGroupManager.destroyToolGroup(this.toolGroupId);
+                }
+            } catch (e) {
+                // Tool group doesn't exist, which is fine
+            }
+
+            // Create new tool group
+            this.toolGroup = ToolGroupManager.createToolGroup(this.toolGroupId);
+
+            // Add tools for 3D interaction
+            this.toolGroup.addTool(cornerstoneTools.TrackballRotateTool.toolName);
+            this.toolGroup.addTool(cornerstoneTools.ZoomTool.toolName);
+            this.toolGroup.addTool(cornerstoneTools.PanTool.toolName);
+
+            // Set tool modes and bindings for 3D viewport
+            this.toolGroup.setToolActive(cornerstoneTools.TrackballRotateTool.toolName, {
+                bindings: [
+                    { mouseButton: MouseBindings.Primary }, // Left click to rotate
+                ],
+            });
+
+            this.toolGroup.setToolActive(cornerstoneTools.ZoomTool.toolName, {
+                bindings: [
+                    { mouseButton: MouseBindings.Secondary }, // Right click to zoom
+                    { mouseButton: MouseBindings.Wheel }, // Mouse wheel to zoom
+                ],
+            });
+
+            this.toolGroup.setToolActive(cornerstoneTools.PanTool.toolName, {
+                bindings: [
+                    { mouseButton: MouseBindings.Auxiliary }, // Middle click to pan
+                ],
+            });
+
+            console.log('Tool group configured for 3D interactions');
+
+        } catch (error) {
+            console.error('Error setting up tool group:', error);
         }
     }
 
@@ -139,17 +203,20 @@ class VolumeViewer3D {
 
             console.log('Volume set on viewport');
 
-            // Set initial properties
+            // Set initial properties with better 3D visualization
             this.viewport.setProperties({
                 preset: 'CT-Bone'
             });
+
+            // FIX: Setup camera for better 3D interaction
+            this.setupInitialCamera();
 
             // Render the viewport
             this.viewport.render();
 
             // Hide loading message and show success
             this.hideMessage();
-            this.showMessage('3D Volume loaded successfully!', 'info');
+            this.showMessage('3D Volume loaded - Left click to rotate, Right click to zoom', 'info');
 
             // Update volume information display
             this.updateVolumeInfo(metadata, imageIds.length);
@@ -161,6 +228,102 @@ class VolumeViewer3D {
             this.hideMessage();
             this.showError(`Failed to display volume: ${error.message}`);
             throw error;
+        }
+    }
+
+    /**
+     * Setup initial camera for better 3D interaction
+     */
+    setupInitialCamera() {
+        if (!this.viewport) return;
+
+        try {
+            console.log('Setting up initial camera for 3D interactions');
+            
+            // Reset camera first
+            this.viewport.resetCamera();
+            
+            // Get camera and set for better 3D viewing
+            const camera = this.viewport.getCamera();
+            
+            // Set perspective projection for 3D
+            camera.parallelProjection = false;
+            camera.viewAngle = 30; // Field of view
+            
+            // Position camera for oblique view to show 3D structure better
+            const volume = cornerstone.cache.getVolume(this.volumeId);
+            if (volume) {
+                const { imageData } = volume;
+                const bounds = imageData.getBounds();
+                
+                // Calculate center and diagonal
+                const center = [
+                    (bounds[0] + bounds[1]) / 2,
+                    (bounds[2] + bounds[3]) / 2,
+                    (bounds[4] + bounds[5]) / 2
+                ];
+                
+                const diagonal = Math.sqrt(
+                    Math.pow(bounds[1] - bounds[0], 2) +
+                    Math.pow(bounds[3] - bounds[2], 2) +
+                    Math.pow(bounds[5] - bounds[4], 2)
+                );
+                
+                // Position camera for good 3D view
+                camera.focalPoint = center;
+                camera.position = [
+                    center[0] + diagonal * 0.5,
+                    center[1] - diagonal * 0.5,
+                    center[2] + diagonal * 0.7
+                ];
+                camera.viewUp = [0, 0, 1];
+            }
+            
+            this.viewport.setCamera(camera);
+            console.log('Initial camera setup completed for 3D interaction');
+            
+        } catch (error) {
+            console.error('Error setting up initial camera:', error);
+        }
+    }
+
+    /**
+     * Enable/disable rotation
+     * @param {boolean} enabled - Whether rotation is enabled
+     */
+    setRotationEnabled(enabled) {
+        if (!this.toolGroup) return;
+
+        try {
+            if (enabled) {
+                this.toolGroup.setToolActive(cornerstoneTools.TrackballRotateTool.toolName, {
+                    bindings: [{ mouseButton: MouseBindings.Primary }],
+                });
+                console.log('3D rotation enabled');
+            } else {
+                this.toolGroup.setToolPassive(cornerstoneTools.TrackballRotateTool.toolName);
+                console.log('3D rotation disabled');
+            }
+        } catch (error) {
+            console.error('Error setting rotation state:', error);
+        }
+    }
+
+    /**
+     * Apply random rotation (for testing)
+     */
+    applyRandomRotation() {
+        if (!this.viewport) return;
+
+        try {
+            // Apply random rotation to the viewport
+            this.viewport.setViewPresentation({ 
+                rotation: Math.random() * 360 
+            });
+            this.viewport.render();
+            console.log('Applied random rotation');
+        } catch (error) {
+            console.error('Error applying rotation:', error);
         }
     }
 
@@ -184,6 +347,7 @@ class VolumeViewer3D {
         try {
             // Reset camera to show volume properly
             this.viewport.resetCamera();
+            this.setupInitialCamera(); // Reapply our custom camera setup
             this.viewport.render();
             console.log('Camera reset successfully');
         } catch (error) {
@@ -376,13 +540,13 @@ class VolumeViewer3D {
 
         container.appendChild(messageElement);
 
-        // Auto-remove info messages after 3 seconds
+        // Auto-remove info messages after 5 seconds (longer for instruction)
         if (type === 'info') {
             setTimeout(() => {
                 if (messageElement.parentNode) {
                     messageElement.remove();
                 }
-            }, 3000);
+            }, 5000);
         }
     }
 
@@ -447,6 +611,16 @@ class VolumeViewer3D {
      */
     destroy() {
         try {
+            // Destroy tool group
+            if (this.toolGroup) {
+                try {
+                    ToolGroupManager.destroyToolGroup(this.toolGroupId);
+                } catch (e) {
+                    console.log('Tool group already destroyed or not found');
+                }
+                this.toolGroup = null;
+            }
+
             // Remove volume from cache
             if (this.volumeId) {
                 try {
