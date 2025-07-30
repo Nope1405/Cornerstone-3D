@@ -128,6 +128,56 @@ class MedicalImagingApp {
             });
         }
 
+        // Preset view buttons
+        document.getElementById('view-anterior')?.addEventListener('click', () => {
+            this.volumeViewer?.setPresetView('anterior');
+        });
+        
+        document.getElementById('view-posterior')?.addEventListener('click', () => {
+            this.volumeViewer?.setPresetView('posterior');
+        });
+        
+        document.getElementById('view-left')?.addEventListener('click', () => {
+            this.volumeViewer?.setPresetView('left');
+        });
+        
+        document.getElementById('view-right')?.addEventListener('click', () => {
+            this.volumeViewer?.setPresetView('right');
+        });
+        
+        document.getElementById('view-superior')?.addEventListener('click', () => {
+            this.volumeViewer?.setPresetView('superior');
+        });
+        
+        document.getElementById('view-inferior')?.addEventListener('click', () => {
+            this.volumeViewer?.setPresetView('inferior');
+        });
+
+        // Manual rotation buttons
+        document.getElementById('rotate-x-pos')?.addEventListener('click', () => {
+            this.volumeViewer?.rotateAroundAxis('x', 15);
+        });
+        
+        document.getElementById('rotate-x-neg')?.addEventListener('click', () => {
+            this.volumeViewer?.rotateAroundAxis('x', -15);
+        });
+        
+        document.getElementById('rotate-y-pos')?.addEventListener('click', () => {
+            this.volumeViewer?.rotateAroundAxis('y', 15);
+        });
+        
+        document.getElementById('rotate-y-neg')?.addEventListener('click', () => {
+            this.volumeViewer?.rotateAroundAxis('y', -15);
+        });
+        
+        document.getElementById('rotate-z-pos')?.addEventListener('click', () => {
+            this.volumeViewer?.rotateAroundAxis('z', 15);
+        });
+        
+        document.getElementById('rotate-z-neg')?.addEventListener('click', () => {
+            this.volumeViewer?.rotateAroundAxis('z', -15);
+        });
+
         // Window resize
         window.addEventListener('resize', () => {
             if (this.volumeViewer) {

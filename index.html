@@ -107,27 +107,54 @@
                         Random Rotation
                     </button>
                 </div>
+                
+                <div class="control-row">
+                    <h4>Preset Views:</h4>
+                </div>
+                <div class="control-row">
+                    <button id="view-anterior" class="btn btn-preset">Anterior</button>
+                    <button id="view-posterior" class="btn btn-preset">Posterior</button>
+                    <button id="view-left" class="btn btn-preset">Left</button>
+                    <button id="view-right" class="btn btn-preset">Right</button>
+                </div>
+                <div class="control-row">
+                    <button id="view-superior" class="btn btn-preset">Superior</button>
+                    <button id="view-inferior" class="btn btn-preset">Inferior</button>
+                </div>
+                
+                <div class="control-row">
+                    <h4>Manual Rotation:</h4>
+                </div>
+                <div class="control-row">
+                    <button id="rotate-x-pos" class="btn btn-rotate">X+ 15°</button>
+                    <button id="rotate-x-neg" class="btn btn-rotate">X- 15°</button>
+                    <button id="rotate-y-pos" class="btn btn-rotate">Y+ 15°</button>
+                    <button id="rotate-y-neg" class="btn btn-rotate">Y- 15°</button>
+                    <button id="rotate-z-pos" class="btn btn-rotate">Z+ 15°</button>
+                    <button id="rotate-z-neg" class="btn btn-rotate">Z- 15°</button>
+                </div>
+                
                 <div class="control-row">
                     <label>
                         <input type="checkbox" id="enable-rotation" checked> 
-                        Enable Rotation
+                        Enable Mouse Rotation
                     </label>
                 </div>
+                
                 <div class="instructions">
                     <p><strong>3D Interaction:</strong></p>
                     <ul>
-                        <li>Left click + drag: Rotate volume</li>
-                        <li>Right click + drag: Zoom in/out</li>
-                        <li>Mouse wheel: Zoom in/out</li>
-                        <li>Middle click + drag: Pan view</li>
+                        <li><strong>Left click + drag:</strong> Rotate volume in any direction</li>
+                        <li><strong>Right click + drag:</strong> Zoom in/out</li>
+                        <li><strong>Mouse wheel:</strong> Zoom in/out</li>
+                        <li><strong>Middle click + drag:</strong> Pan view</li>
+                        <li><strong>Shift + Left drag:</strong> Pan view</li>
                     </ul>
                 </div>
             </div>
         </main>
         
-        <footer class="footer">
-            <p>Medical 3D Volume Viewer - Advanced prototype with Cornerstone3D volume rendering</p>
-        </footer>
+
     </div>
 </body>
 </html>

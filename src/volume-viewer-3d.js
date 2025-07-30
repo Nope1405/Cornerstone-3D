@@ -118,32 +118,58 @@ class VolumeViewer3D {
             // Create new tool group
             this.toolGroup = ToolGroupManager.createToolGroup(this.toolGroupId);
 
-            // Add tools for 3D interaction
-            this.toolGroup.addTool(cornerstoneTools.TrackballRotateTool.toolName);
+            // Add tools for 3D interaction with proper configuration
+            this.toolGroup.addTool(cornerstoneTools.TrackballRotateTool.toolName, {
+                // FIX: Configure for unrestricted rotation
+                configuration: {
+                    // Allow rotation in all directions without constraints
+                    rotateSpeed: 1.0,
+                    // Remove any axis constraints
+                    restrictRotation: false,
+                    // Enable smooth rotation
+                    enableRotationConstraints: false
+                }
+            });
+
             this.toolGroup.addTool(cornerstoneTools.ZoomTool.toolName);
             this.toolGroup.addTool(cornerstoneTools.PanTool.toolName);
 
-            // Set tool modes and bindings for 3D viewport
+            // FIX: Configure trackball rotation for full 360° rotation
             this.toolGroup.setToolActive(cornerstoneTools.TrackballRotateTool.toolName, {
                 bindings: [
-                    { mouseButton: MouseBindings.Primary }, // Left click to rotate
+                    { 
+                        mouseButton: MouseBindings.Primary, // Left click
+                        modifierKey: undefined // No modifier key needed
+                    },
                 ],
             });
 
+            // Configure zoom tool
             this.toolGroup.setToolActive(cornerstoneTools.ZoomTool.toolName, {
                 bindings: [
-                    { mouseButton: MouseBindings.Secondary }, // Right click to zoom
-                    { mouseButton: MouseBindings.Wheel }, // Mouse wheel to zoom
+                    { 
+                        mouseButton: MouseBindings.Secondary // Right click
+                    },
+                    { 
+                        mouseButton: MouseBindings.Wheel // Mouse wheel
+                    },
                 ],
             });
 
+            // Configure pan tool
             this.toolGroup.setToolActive(cornerstoneTools.PanTool.toolName, {
                 bindings: [
-                    { mouseButton: MouseBindings.Auxiliary }, // Middle click to pan
+                    { 
+                        mouseButton: MouseBindings.Auxiliary // Middle click
+                    },
+                    {
+                        mouseButton: MouseBindings.Primary,
+                        modifierKey: cornerstoneTools.Enums.KeyboardBindings.Shift // Shift + Left click
+                    }
                 ],
             });
 
-            console.log('Tool group configured for 3D interactions');
+            console.log('Tool group configured for 3D interactions with unrestricted rotation');
 
         } catch (error) {
             console.error('Error setting up tool group:', error);
@@ -208,20 +234,23 @@ class VolumeViewer3D {
                 preset: 'CT-Bone'
             });
 
-            // FIX: Setup camera for better 3D interaction
+            // Setup camera for better 3D interaction
             this.setupInitialCamera();
+            
+            // FIX: Configure trackball rotation after volume is loaded
+            this.configureTrackballRotation();
 
             // Render the viewport
             this.viewport.render();
 
             // Hide loading message and show success
             this.hideMessage();
-            this.showMessage('3D Volume loaded - Left click to rotate, Right click to zoom', 'info');
+            this.showMessage('3D Volume loaded - Drag to rotate in any direction', 'info');
 
             // Update volume information display
             this.updateVolumeInfo(metadata, imageIds.length);
 
-            console.log('Volume displayed successfully');
+            console.log('Volume displayed successfully with unrestricted rotation');
 
         } catch (error) {
             console.error('Error displaying volume:', error);
@@ -240,15 +269,12 @@ class VolumeViewer3D {
         try {
             console.log('Setting up initial camera for 3D interactions');
             
-            // Reset camera first
-            this.viewport.resetCamera();
-            
             // Get camera and set for better 3D viewing
             const camera = this.viewport.getCamera();
             
-            // Set perspective projection for 3D
+            // FIX: Set perspective projection for proper 3D rotation
             camera.parallelProjection = false;
-            camera.viewAngle = 30; // Field of view
+            camera.viewAngle = 45; // Wider field of view for better depth perception
             
             // Position camera for oblique view to show 3D structure better
             const volume = cornerstone.cache.getVolume(this.volumeId);
@@ -269,21 +295,250 @@ class VolumeViewer3D {
                     Math.pow(bounds[5] - bounds[4], 2)
                 );
                 
-                // Position camera for good 3D view
+                // FIX: Position camera for unrestricted rotation
                 camera.focalPoint = center;
                 camera.position = [
-                    center[0] + diagonal * 0.5,
-                    center[1] - diagonal * 0.5,
-                    center[2] + diagonal * 0.7
+                    center[0] + diagonal * 0.8,
+                    center[1] - diagonal * 0.8,
+                    center[2] + diagonal * 0.8
                 ];
+                
+                // FIX: Set viewUp to allow free rotation in all directions
                 camera.viewUp = [0, 0, 1];
+                
+                // FIX: Set proper clipping range for full rotation visibility
+                camera.clippingRange = [diagonal * 0.01, diagonal * 100];
+                
+                // FIX: Ensure no rotation constraints
+                camera.useHorizontalViewTextureCoordinate = false;
+                camera.useOffAxisProjection = false;
             }
             
             this.viewport.setCamera(camera);
-            console.log('Initial camera setup completed for 3D interaction');
+            this.viewport.render();
+            console.log('Initial camera setup completed for unrestricted 3D rotation');
             
         } catch (error) {
             console.error('Error setting up initial camera:', error);
+        }
+    }
+
+    /**
+     * Configure trackball rotation for unrestricted movement
+     */
+    configureTrackballRotation() {
+        if (!this.toolGroup) return;
+
+        try {
+            const trackballTool = this.toolGroup.getToolInstance(cornerstoneTools.TrackballRotateTool.toolName);
+            if (trackballTool) {
+                // FIX: Configure for full 3D rotation
+                trackballTool.configuration = {
+                    ...trackballTool.configuration,
+                    rotateSpeed: 1.0,
+                    // Allow rotation around all axes
+                    restrictToYaw: false,
+                    restrictToPitch: false,
+                    restrictToRoll: false,
+                    // Enable smooth trackball rotation
+                    enableRotationConstraints: false,
+                    // Set rotation center to volume center
+                    rotationCenterWorld: null // Will use volume center automatically
+                };
+                console.log('Trackball rotation configured for unrestricted movement');
+            }
+        } catch (error) {
+            console.error('Error configuring trackball rotation:', error);
+        }
+    }
+
+    /**
+     * Enable/disable rotation with full configuration
+     * @param {boolean} enabled - Whether rotation is enabled
+     */
+    setRotationEnabled(enabled) {
+        if (!this.toolGroup) return;
+
+        try {
+            if (enabled) {
+                this.toolGroup.setToolActive(cornerstoneTools.TrackballRotateTool.toolName, {
+                    bindings: [{ 
+                        mouseButton: MouseBindings.Primary,
+                        modifierKey: undefined
+                    }],
+                });
+                
+                // Configure for unrestricted rotation
+                this.configureTrackballRotation();
+                
+                console.log('3D rotation enabled with unrestricted movement');
+            } else {
+                this.toolGroup.setToolPassive(cornerstoneTools.TrackballRotateTool.toolName);
+                console.log('3D rotation disabled');
+            }
+        } catch (error) {
+            console.error('Error setting rotation state:', error);
+        }
+    }
+
+    /**
+     * Apply manual rotation around specific axis
+     * @param {string} axis - Rotation axis ('x', 'y', 'z')
+     * @param {number} degrees - Rotation degrees
+     */
+    rotateAroundAxis(axis, degrees) {
+        if (!this.viewport) return;
+
+        try {
+            const camera = this.viewport.getCamera();
+            
+            // Convert degrees to radians
+            const radians = (degrees * Math.PI) / 180;
+            
+            // Get current camera vectors
+            const position = [...camera.position];
+            const focalPoint = [...camera.focalPoint];
+            const viewUp = [...camera.viewUp];
+            
+            // Calculate direction vector from focal point to camera
+            const direction = [
+                position[0] - focalPoint[0],
+                position[1] - focalPoint[1],
+                position[2] - focalPoint[2]
+            ];
+            
+            // Apply rotation based on axis
+            let newPosition, newViewUp;
+            
+            switch (axis.toLowerCase()) {
+                case 'x':
+                    // Rotate around X-axis
+                    newPosition = [
+                        position[0],
+                        focalPoint[1] + direction[1] * Math.cos(radians) - direction[2] * Math.sin(radians),
+                        focalPoint[2] + direction[1] * Math.sin(radians) + direction[2] * Math.cos(radians)
+                    ];
+                    newViewUp = [
+                        viewUp[0],
+                        viewUp[1] * Math.cos(radians) - viewUp[2] * Math.sin(radians),
+                        viewUp[1] * Math.sin(radians) + viewUp[2] * Math.cos(radians)
+                    ];
+                    break;
+                    
+                case 'y':
+                    // Rotate around Y-axis
+                    newPosition = [
+                        focalPoint[0] + direction[0] * Math.cos(radians) + direction[2] * Math.sin(radians),
+                        position[1],
+                        focalPoint[2] - direction[0] * Math.sin(radians) + direction[2] * Math.cos(radians)
+                    ];
+                    newViewUp = [
+                        viewUp[0] * Math.cos(radians) + viewUp[2] * Math.sin(radians),
+                        viewUp[1],
+                        -viewUp[0] * Math.sin(radians) + viewUp[2] * Math.cos(radians)
+                    ];
+                    break;
+                    
+                case 'z':
+                    // Rotate around Z-axis
+                    newPosition = [
+                        focalPoint[0] + direction[0] * Math.cos(radians) - direction[1] * Math.sin(radians),
+                        focalPoint[1] + direction[0] * Math.sin(radians) + direction[1] * Math.cos(radians),
+                        position[2]
+                    ];
+                    newViewUp = [
+                        viewUp[0] * Math.cos(radians) - viewUp[1] * Math.sin(radians),
+                        viewUp[0] * Math.sin(radians) + viewUp[1] * Math.cos(radians),
+                        viewUp[2]
+                    ];
+                    break;
+                    
+                default:
+                    console.warn('Invalid rotation axis:', axis);
+                    return;
+            }
+            
+            // Update camera
+            camera.position = newPosition;
+            camera.viewUp = newViewUp;
+            
+            this.viewport.setCamera(camera);
+            this.viewport.render();
+            
+            console.log(`Rotated ${degrees}° around ${axis.toUpperCase()}-axis`);
+            
+        } catch (error) {
+            console.error('Error applying manual rotation:', error);
+        }
+    }
+
+    /**
+     * Set camera to specific preset views
+     * @param {string} view - Preset view ('anterior', 'posterior', 'left', 'right', 'superior', 'inferior')
+     */
+    setPresetView(view) {
+        if (!this.viewport) return;
+
+        try {
+            const volume = cornerstone.cache.getVolume(this.volumeId);
+            if (!volume) return;
+
+            const { imageData } = volume;
+            const bounds = imageData.getBounds();
+            
+            const center = [
+                (bounds[0] + bounds[1]) / 2,
+                (bounds[2] + bounds[3]) / 2,
+                (bounds[4] + bounds[5]) / 2
+            ];
+            
+            const diagonal = Math.sqrt(
+                Math.pow(bounds[1] - bounds[0], 2) +
+                Math.pow(bounds[3] - bounds[2], 2) +
+                Math.pow(bounds[5] - bounds[4], 2)
+            );
+            
+            const camera = this.viewport.getCamera();
+            camera.focalPoint = center;
+            
+            // Set camera position based on preset view
+            switch (view.toLowerCase()) {
+                case 'anterior':
+                    camera.position = [center[0], center[1] - diagonal, center[2]];
+                    camera.viewUp = [0, 0, 1];
+                    break;
+                case 'posterior':
+                    camera.position = [center[0], center[1] + diagonal, center[2]];
+                    camera.viewUp = [0, 0, 1];
+                    break;
+                case 'left':
+                    camera.position = [center[0] - diagonal, center[1], center[2]];
+                    camera.viewUp = [0, 0, 1];
+                    break;
+                case 'right':
+                    camera.position = [center[0] + diagonal, center[1], center[2]];
+                    camera.viewUp = [0, 0, 1];
+                    break;
+                case 'superior':
+                    camera.position = [center[0], center[1], center[2] + diagonal];
+                    camera.viewUp = [0, 1, 0];
+                    break;
+                case 'inferior':
+                    camera.position = [center[0], center[1], center[2] - diagonal];
+                    camera.viewUp = [0, 1, 0];
+                    break;
+                default:
+                    console.warn('Invalid preset view:', view);
+                    return;
+            }
+            
+            this.viewport.setCamera(camera);
+            this.viewport.render();
+            
+            console.log('Set preset view:', view);
+            
+        } catch (error) {
+            console.error('Error setting preset view:', error);
         }
     }
 
