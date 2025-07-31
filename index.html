@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medical 3D Volume Imaging Tool</title>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <h1>Medical 3D Volume Imaging Tool</h1>
+            <p>Advanced 3D volume rendering with Cornerstone3D - Upload multiple DICOM files for volume visualization</p>
+        </header>
+        
+        <main class="main">
+            <div class="controls">
+                <div class="file-upload">
+                    <label for="dicom-file" class="upload-btn">
+                        Upload DICOM Files (Multiple)
+                        <input type="file" id="dicom-file" accept=".dcm,.dicom" multiple style="display: none;">
+                    </label>
+                    <span class="upload-hint">Select multiple DICOM files from the same series for 3D volume</span>
+                </div>
+                
+                <div class="tools-3d">
+                    <div class="tool-group">
+                        <label>3D Tools:</label>
+                        <button id="rotate-tool" class="tool-btn active">Rotate</button>
+                        <button id="pan-tool" class="tool-btn">Pan</button>
+                        <button id="zoom-tool" class="tool-btn">Zoom</button>
+                        <button id="opacity-tool" class="tool-btn">Opacity</button>
+                    </div>
+                    
+                    <div class="volume-controls">
+                        <label for="opacity-slider">Opacity:</label>
+                        <input type="range" id="opacity-slider" min="0" max="1" step="0.1" value="0.5">
+                        
+                        <label for="rendering-mode">Mode:</label>
+                        <select id="rendering-mode">
+                            <option value="VR">Volume Rendering</option>
+                            <option value="MIP">Max Intensity</option>
+                            <option value="MinIP">Min Intensity</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="viewer-container">
+                <div id="cornerstone-viewport" class="viewport">
+                    <div class="loading-message">
+                        Upload multiple DICOM files to begin 3D volume viewing
+                    </div>
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <div id="volume-info" class="volume-info">
+                    <h3>Volume Information</h3>
+                    <div class="info-item">
+                        <span class="label">Patient:</span>
+                        <span id="patient-name" class="value">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="label">Study Date:</span>
+                        <span id="study-date" class="value">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="label">Modality:</span>
+                        <span id="modality" class="value">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="label">Dimensions:</span>
+                        <span id="dimensions" class="value">-</span>
+                    </div>
+                </div>
+                
+                <div class="shortcuts-info">
+                    <h4>Keyboard Shortcuts</h4>
+                    <div class="shortcut-item">
+                        <span class="key">R</span> - Rotate tool
+                    </div>
+                    <div class="shortcut-item">
+                        <span class="key">P</span> - Pan tool
+                    </div>
+                    <div class="shortcut-item">
+                        <span class="key">Z</span> - Zoom tool
+                    </div>
+                    <div class="shortcut-item">
+                        <span class="key">O</span> - Opacity tool
+                    </div>
+                    <div class="shortcut-item">
+                        <span class="key">F</span> - Reset view
+                    </div>
+                    <div class="shortcut-item">
+                        <span class="key">1-3</span> - Rendering modes
+                    </div>
+                </div>
+            </div>
+            
+            <div class="control-section">
+                <h3>3D Controls</h3>
+                <div class="control-row">
+                    <button id="reset-camera" class="btn btn-secondary">
+                        Reset View
+                    </button>
+                    <button id="random-rotation" class="btn btn-secondary">
+                        Random Rotation
+                    </button>
+                </div>
+                
+                <div class="control-row">
+                    <h4>Preset Views:</h4>
+                </div>
+                <div class="control-row">
+                    <button id="view-anterior" class="btn btn-preset">Anterior</button>
+                    <button id="view-posterior" class="btn btn-preset">Posterior</button>
+                    <button id="view-left" class="btn btn-preset">Left</button>
+                    <button id="view-right" class="btn btn-preset">Right</button>
+                </div>
+                <div class="control-row">
+                    <button id="view-superior" class="btn btn-preset">Superior</button>
+                    <button id="view-inferior" class="btn btn-preset">Inferior</button>
+                </div>
+                
+                <div class="control-row">
+                    <h4>Manual Rotation:</h4>
+                </div>
+                <div class="control-row">
+                    <button id="rotate-x-pos" class="btn btn-rotate">X+ 15°</button>
+                    <button id="rotate-x-neg" class="btn btn-rotate">X- 15°</button>
+                    <button id="rotate-y-pos" class="btn btn-rotate">Y+ 15°</button>
+                    <button id="rotate-y-neg" class="btn btn-rotate">Y- 15°</button>
+                    <button id="rotate-z-pos" class="btn btn-rotate">Z+ 15°</button>
+                    <button id="rotate-z-neg" class="btn btn-rotate">Z- 15°</button>
+                </div>
+                
+                <div class="control-row">
+                    <label>
+                        <input type="checkbox" id="enable-rotation" checked> 
+                        Enable Mouse Rotation
+                    </label>
+                </div>
+                
+                <div class="instructions">
+                    <p><strong>3D Interaction:</strong></p>
+                    <ul>
+                        <li><strong>Left click + drag:</strong> Rotate volume in any direction</li>
+                        <li><strong>Right click + drag:</strong> Zoom in/out</li>
+                        <li><strong>Mouse wheel:</strong> Zoom in/out</li>
+                        <li><strong>Middle click + drag:</strong> Pan view</li>
+                        <li><strong>Shift + Left drag:</strong> Pan view</li>
+                    </ul>
+                </div>
+            </div>
+        </main>
+        
+
+    </div> <script type="module" src="./index.js"></script>
+
+</body>
+</html>
