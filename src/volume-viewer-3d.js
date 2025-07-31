@@ -1137,6 +1137,81 @@ setActiveTool(toolName) {
             return null;
         }
     }
+
+    /**
+     * Set window level (width and center)
+     * @param {number} width - Window width
+     * @param {number} center - Window center
+     */
+    setWindowLevel(width, center) {
+        if (!this.viewport || !this.currentVolumeData) {
+            console.warn('No volume available for window level adjustment');
+            return;
+        }
+
+        try {
+            // Apply window level using Cornerstone3D's VOI (Value of Interest) range
+            this.viewport.setProperties({
+                voiRange: {
+                    lower: center - width / 2,
+                    upper: center + width / 2
+                }
+            });
+            
+            this.viewport.render();
+            console.log(`Window level set: Width=${width}, Center=${center}`);
+            
+        } catch (error) {
+            console.error('Error setting window level:', error);
+        }
+    }
+
+    /**
+     * Get current window level settings
+     * @returns {Object} Current window level {width, center}
+     */
+    getWindowLevel() {
+        if (!this.viewport || !this.currentVolumeData) {
+            return { width: 400, center: 50 };
+        }
+
+        try {
+            const properties = this.viewport.getProperties();
+            if (properties.voiRange) {
+                const { lower, upper } = properties.voiRange;
+                const width = upper - lower;
+                const center = lower + width / 2;
+                return { width, center };
+            }
+        } catch (error) {
+            console.error('Error getting window level:', error);
+        }
+
+        return { width: 400, center: 50 };
+    }
+
+    /**
+     * Apply window level preset
+     * @param {string} presetName - Preset name
+     */
+    applyWindowLevelPreset(presetName) {
+        const presets = {
+            'bone': { width: 2000, center: 300 },
+            'soft-tissue': { width: 400, center: 50 },
+            'lung': { width: 1500, center: -600 },
+            'brain': { width: 100, center: 50 },
+            'liver': { width: 150, center: 30 },
+            'mediastinum': { width: 350, center: 50 },
+            'abdomen': { width: 400, center: 60 },
+            'spine': { width: 400, center: 50 },
+            'angio': { width: 600, center: 100 }
+        };
+
+        const preset = presets[presetName];
+        if (preset) {
+            this.setWindowLevel(preset.width, preset.center);
+        }
+    }
 }
 
 export default VolumeViewer3D;

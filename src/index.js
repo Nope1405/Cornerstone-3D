@@ -85,6 +85,53 @@ document.getElementById('reset-opacity')?.addEventListener('click', () => {
     this.showSuccessMessage('Opacity reset to 50%');
 });
 
+// Window Center slider event
+document.getElementById('window-center-slider')?.addEventListener('input', (e) => {
+    const center = parseFloat(e.target.value);
+    const width = parseFloat(document.getElementById('window-width-slider')?.value || 400);
+    this.setWindowLevel(width, center);
+    
+    // Update display
+    const centerDisplay = document.getElementById('window-center-value');
+    if (centerDisplay) centerDisplay.textContent = center.toString();
+});
+
+// Window Width slider event  
+document.getElementById('window-width-slider')?.addEventListener('input', (e) => {
+    const width = parseFloat(e.target.value);
+    const center = parseFloat(document.getElementById('window-center-slider')?.value || 50);
+    this.setWindowLevel(width, center);
+    
+    // Update display
+    const widthDisplay = document.getElementById('window-width-value');
+    if (widthDisplay) widthDisplay.textContent = width.toString();
+});
+
+// Window Level preset buttons
+const windowPresets = {
+    'bone': { width: 2000, center: 300 },
+    'soft-tissue': { width: 400, center: 50 },
+    'lung': { width: 1500, center: -600 },
+    'brain': { width: 100, center: 50 },
+    'liver': { width: 150, center: 30 },
+    'mediastinum': { width: 350, center: 50 }
+};
+
+Object.entries(windowPresets).forEach(([preset, values]) => {
+    document.getElementById(`window-${preset}`)?.addEventListener('click', () => {
+        this.setWindowLevel(values.width, values.center);
+        this.updateWindowLevelSliders(values.width, values.center);
+        this.showSuccessMessage(`Applied ${preset} window preset`);
+    });
+});
+
+// Reset window level button
+document.getElementById('reset-window-level')?.addEventListener('click', () => {
+    this.setWindowLevel(400, 50);
+    this.updateWindowLevelSliders(400, 50);
+    this.showSuccessMessage('Window level reset to default');
+});
+
         document.getElementById('rendering-mode')?.addEventListener('change', (e) => {
             this.setRenderingMode(e.target.value);
         });
@@ -189,6 +236,22 @@ document.getElementById('reset-opacity')?.addEventListener('click', () => {
         this.volumeViewer?.setRenderingMode(mode);
     }
 
+    setWindowLevel(width, center) {
+        this.volumeViewer?.setWindowLevel(width, center);
+    }
+
+    updateWindowLevelSliders(width, center) {
+        const centerSlider = document.getElementById('window-center-slider');
+        const widthSlider = document.getElementById('window-width-slider');
+        const centerDisplay = document.getElementById('window-center-value');
+        const widthDisplay = document.getElementById('window-width-value');
+        
+        if (centerSlider) centerSlider.value = center;
+        if (widthSlider) widthSlider.value = width;
+        if (centerDisplay) centerDisplay.textContent = center.toString();
+        if (widthDisplay) widthDisplay.textContent = width.toString();
+    }
+
     apply3DPreset(presetName) {
         const presets = {
             'ct-bone': {
@@ -287,6 +350,11 @@ document.getElementById('reset-opacity')?.addEventListener('click', () => {
             const opacityDisplay = document.getElementById('opacity-value');
             if (opacityDisplay) {
                 opacityDisplay.textContent = Math.round(preset.opacity * 100) + '%';
+            }
+
+            // Update window level sliders if preset has window level
+            if (preset.windowLevel) {
+                this.updateWindowLevelSliders(preset.windowLevel.width, preset.windowLevel.center);
             }
         }
     }
