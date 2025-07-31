@@ -141,15 +141,18 @@
                     </label>
                 </div>
                 
-                <div class="instructions">
-                    <p><strong>3D Interaction:</strong></p>
-                    <ul>
-                        <li><strong>Left click + drag:</strong> Rotate volume in any direction</li>
-                        <li><strong>Right click + drag:</strong> Zoom in/out</li>
-                        <li><strong>Mouse wheel:</strong> Zoom in/out</li>
-                        <li><strong>Middle click + drag:</strong> Pan view</li>
-                        <li><strong>Shift + Left drag:</strong> Pan view</li>
-                    </ul>
+                <div class="control-group">
+                    <label for="preset-selector">3D Presets:</label>
+                    <select id="preset-selector" class="control-select">
+                        <option value="default">Select Preset...</option>
+                        <option value="ct-bone">CT Bone (B)</option>
+                        <option value="ct-soft-tissue">CT Soft Tissue (S)</option>
+                        <option value="ct-lung">CT Lung (L)</option>
+                        <option value="ct-angiography">CT Angiography (A)</option>
+                        <option value="mri-brain">MRI Brain (M)</option>
+                        <option value="pet-scan">PET Scan</option>
+                        <option value="contrast-enhanced">Contrast Enhanced</option>
+                    </select>
                 </div>
             </div>
         </main>

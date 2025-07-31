@@ -690,13 +690,218 @@ setActiveTool(toolName) {
     }
 
     /**
-     * Update volume opacity
+     * Apply 3D preset with color points and window level
+     * @param {Object} preset - Preset configuration with colorPoints, windowLevel, and opacity
+     */
+    apply3DPreset(preset) {
+        if (!this.viewport || !this.currentVolumeData) {
+            console.warn('No volume available for preset application');
+            return;
+        }
+
+        try {
+            // Use Cornerstone3D's preset system instead of direct VTK manipulation
+            if (preset.name === 'CT Bone') {
+                this.viewport.setProperties({ preset: 'CT-Bone' });
+            } else if (preset.name === 'CT Soft Tissue') {
+                this.viewport.setProperties({ preset: 'CT-Soft-Tissue' });
+            } else if (preset.name === 'CT Lung') {
+                this.viewport.setProperties({ preset: 'CT-Lung' });
+            } else if (preset.name === 'CT Angiography') {
+                this.viewport.setProperties({ preset: 'CT-Angiography' });
+            } else if (preset.name === 'MRI Brain') {
+                this.viewport.setProperties({ preset: 'MR-Default' });
+            } else {
+                // For custom presets, use Cornerstone3D's transfer function API
+                this.applyCustomPreset(preset);
+            }
+
+            // Apply global opacity if specified
+            if (preset.opacity !== undefined) {
+                this.setVolumeOpacity(preset.opacity);
+            }
+
+            // Apply window level if provided
+            if (preset.windowLevel) {
+                const { width, center } = preset.windowLevel;
+                this.viewport.setProperties({
+                    voiRange: {
+                        lower: center - width / 2,
+                        upper: center + width / 2
+                    }
+                });
+            }
+
+            // Render the changes
+            this.viewport.render();
+            
+            console.log(`Applied 3D preset: ${preset.name}`);
+            
+        } catch (error) {
+            console.error('Error applying 3D preset:', error);
+        }
+    }
+
+    /**
+     * Apply custom preset using Cornerstone3D's volume properties
+     * @param {Object} preset - Custom preset configuration
+     */
+    applyCustomPreset(preset) {
+        try {
+            // Build transfer function points for Cornerstone3D
+            let transferFunctionPoints = [];
+            
+            if (preset.colorPoints && preset.colorPoints.length > 0) {
+                preset.colorPoints.forEach(point => {
+                    const { position, color } = point;
+                    // Convert position (0-1) to HU values (assuming CT data range)
+                    const huValue = (position - 0.5) * 4000; // -2000 to +2000 HU range
+                    
+                    transferFunctionPoints.push({
+                        value: huValue,
+                        opacity: color[3] || 0.1,
+                        color: [color[0], color[1], color[2]]
+                    });
+                });
+            }
+
+            // Apply the custom transfer function
+            if (transferFunctionPoints.length > 0) {
+                this.viewport.setProperties({
+                    transferFunctionPoints: transferFunctionPoints
+                });
+            }
+
+        } catch (error) {
+            console.error('Error applying custom preset:', error);
+        }
+    }
+
+    /**
+     * Update volume opacity using Cornerstone3D API
      * @param {number} opacity - Opacity value (0-1)
      */
-    // In the MedicalImagingApp class
-
     setVolumeOpacity(opacity) {
-    this.volumeViewer?.setVolumeOpacity(opacity);
+        if (!this.viewport || !this.currentVolumeData) {
+            console.warn('No volume available for opacity change');
+            return;
+        }
+
+        try {
+            // Use Cornerstone3D's volume properties API
+            this.viewport.setProperties({
+                globalOpacityMultiplier: opacity
+            });
+            
+            this.viewport.render();
+            console.log('Volume opacity set to:', opacity);
+            
+            // Update opacity display if exists
+            const opacityDisplay = document.getElementById('opacity-value');
+            if (opacityDisplay) {
+                opacityDisplay.textContent = Math.round(opacity * 100) + '%';
+            }
+            
+        } catch (error) {
+            console.error('Error setting volume opacity:', error);
+        }
+    }
+
+    /**
+     * Apply opacity preset
+     * @param {string} presetName - Name of the opacity preset
+     */
+    applyOpacityPreset(presetName) {
+        const opacityPresets = {
+            'default': 0.5,
+            'bone': 0.7,
+            'soft': 0.4,
+            'lung': 0.3,
+            'vessel': 0.8,
+            'transparent': 0.2,
+            'opaque': 0.9
+        };
+
+        const opacity = opacityPresets[presetName];
+        if (opacity !== undefined) {
+            this.setVolumeOpacity(opacity);
+            
+            // Update slider if exists
+            const opacitySlider = document.getElementById('opacity-slider');
+            if (opacitySlider) {
+                opacitySlider.value = opacity;
+            }
+        }
+    }
+
+    /**
+     * Set tissue-specific opacities using Cornerstone3D approach
+     * @param {Object} tissueOpacities - Object with tissue types and their opacity values
+     */
+    setTissueOpacities(tissueOpacities) {
+        if (!this.viewport || !this.currentVolumeData) {
+            console.warn('No volume available for tissue opacity adjustment');
+            return;
+        }
+
+        try {
+            // Define HU ranges for different tissues
+            const tissueRanges = {
+                bone: { min: 200, max: 2000 },
+                softtissue: { min: -100, max: 200 },
+                lung: { min: -1000, max: -100 },
+                vessel: { min: 100, max: 400 }
+            };
+            
+            // Build transfer function points for tissue-specific opacities
+            let transferFunctionPoints = [];
+            
+            Object.entries(tissueOpacities).forEach(([tissue, opacity]) => {
+                const range = tissueRanges[tissue];
+                if (range) {
+                    // Add points at range boundaries
+                    transferFunctionPoints.push({
+                        value: range.min,
+                        opacity: opacity,
+                        color: this.getTissueColor(tissue)
+                    });
+                    transferFunctionPoints.push({
+                        value: range.max,
+                        opacity: opacity,
+                        color: this.getTissueColor(tissue)
+                    });
+                }
+            });
+            
+            // Apply the tissue-specific transfer function
+            if (transferFunctionPoints.length > 0) {
+                this.viewport.setProperties({
+                    transferFunctionPoints: transferFunctionPoints
+                });
+                this.viewport.render();
+            }
+            
+            console.log('Applied tissue-specific opacities:', tissueOpacities);
+            
+        } catch (error) {
+            console.error('Error setting tissue opacities:', error);
+        }
+    }
+
+    /**
+     * Get default color for tissue type
+     * @param {string} tissue - Tissue type
+     * @returns {Array} RGB color array
+     */
+    getTissueColor(tissue) {
+        const tissueColors = {
+            bone: [1.0, 0.9, 0.8],
+            softtissue: [0.9, 0.7, 0.6],
+            lung: [0.4, 0.6, 0.8],
+            vessel: [0.8, 0.2, 0.2]
+        };
+        
+        return tissueColors[tissue] || [1.0, 1.0, 1.0];
     }
 
     /**
