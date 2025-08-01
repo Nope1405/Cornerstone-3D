@@ -700,20 +700,14 @@ setActiveTool(toolName) {
         }
 
         try {
-            // Use Cornerstone3D's preset system instead of direct VTK manipulation
-            if (preset.name === 'CT Bone') {
-                this.viewport.setProperties({ preset: 'CT-Bone' });
-            } else if (preset.name === 'CT Soft Tissue') {
-                this.viewport.setProperties({ preset: 'CT-Soft-Tissue' });
-            } else if (preset.name === 'CT Lung') {
-                this.viewport.setProperties({ preset: 'CT-Lung' });
-            } else if (preset.name === 'CT Angiography') {
-                this.viewport.setProperties({ preset: 'CT-Angiography' });
-            } else if (preset.name === 'MRI Brain') {
-                this.viewport.setProperties({ preset: 'MR-Default' });
-            } else {
-                // For custom presets, use Cornerstone3D's transfer function API
-                this.applyCustomPreset(preset);
+            // 1. Apply window level first
+            if (preset.windowLevel) {
+                this.setWindowLevel(preset.windowLevel.width, preset.windowLevel.center);
+            }
+
+            // 2. Apply RGB color mapping using scalar values
+            if (preset.colorPoints && preset.colorPoints.length > 0) {
+                this.setRGBTransferFunction(preset.colorPoints);
             }
 
             // Apply global opacity if specified
@@ -721,19 +715,8 @@ setActiveTool(toolName) {
                 this.setVolumeOpacity(preset.opacity);
             }
 
-            // Apply window level if provided
-            if (preset.windowLevel) {
-                const { width, center } = preset.windowLevel;
-                this.viewport.setProperties({
-                    voiRange: {
-                        lower: center - width / 2,
-                        upper: center + width / 2
-                    }
-                });
-            }
-
             // Render the changes
-            this.viewport.render();
+            //this.viewport.render();
             
             console.log(`Applied 3D preset: ${preset.name}`);
             
@@ -1214,9 +1197,14 @@ setActiveTool(toolName) {
                         // Xóa tất cả các điểm cũ
                         rgbTransferFunction.removeAllPoints();
                         
-                        // Thêm các điểm màu mới
+                        // Thêm các điểm màu mới với scalar values
                         colorPoints.forEach(point => {
-                            rgbTransferFunction.addRGBPoint(point.value, point.r, point.g, point.b);
+                            rgbTransferFunction.addRGBPoint(
+                                point.value,        // Scalar value (HU)
+                                point.color[0],     // Red
+                                point.color[1],     // Green
+                                point.color[2]      // Blue
+                            );
                         });
                         
                         this.viewport.render();
