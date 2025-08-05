@@ -141,6 +141,7 @@
                     </label>
                 </div>
                 
+<<<<<<< HEAD
                 <div class="instructions">
                     <p><strong>3D Interaction:</strong></p>
                     <ul>
@@ -150,16 +151,74 @@
                         <li><strong>Middle click + drag:</strong> Pan view</li>
                         <li><strong>Shift + Left drag:</strong> Pan view</li>
                     </ul>
+=======
+                <div class="control-group">
+                    <label for="preset-selector">3D Presets:</label>
+                    <select id="preset-selector" class="control-select">
+                        <option value="default">Select Preset...</option>
+                        <option value="ct-bone">CT Bone (B)</option>
+                        <option value="ct-soft-tissue">CT Soft Tissue (S)</option>
+                        <option value="ct-lung">CT Lung (L)</option>
+                        <option value="ct-angiography">CT Angiography (A)</option>
+                        <option value="mri-brain">MRI Brain (M)</option>
+                        <option value="pet-scan">PET Scan</option>
+                        <option value="contrast-enhanced">Contrast Enhanced</option>
+                    </select>
+                </div>
+            </div>
+            
+            <!-- Thêm vào controls panel trong HTML file -->
+            <div class="control-section">
+                <h3>Window Level</h3>
+                
+                <!-- Window Center Control -->
+                <div class="control-group">
+                    <label for="window-center-slider">
+                        Window Center: <span id="window-center-value">50</span>
+                    </label>
+                    <input type="range" id="window-center-slider" 
+                           min="-2000" max="2000" value="50" step="1" 
+                           class="control-slider">
+                </div>
+                
+                <!-- Window Width Control -->
+                <div class="control-group">
+                    <label for="window-width-slider">
+                        Window Width: <span id="window-width-value">400</span>
+                    </label>
+                    <input type="range" id="window-width-slider" 
+                           min="1" max="4000" value="400" step="1" 
+                           class="control-slider">
+                </div>
+                
+                <!-- Window Level Presets -->
+                <div class="control-group">
+                    <label>Window Presets:</label>
+                    <div class="preset-buttons">
+                        <button id="window-bone" class="preset-btn">Bone</button>
+                        <button id="window-soft-tissue" class="preset-btn">Soft Tissue</button>
+                        <button id="window-lung" class="preset-btn">Lung</button>
+                        <button id="window-brain" class="preset-btn">Brain</button>
+                        <button id="window-liver" class="preset-btn">Liver</button>
+                        <button id="window-mediastinum" class="preset-btn">Mediastinum</button>
+                    </div>
+                    <button id="reset-window-level" class="control-btn reset-btn">Reset</button>
+>>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
                 </div>
             </div>
         </main>
         
 
 <<<<<<< HEAD
+<<<<<<< HEAD
     </div>
 =======
     </div> <script type="module" src="./index.js"></script>
 
 >>>>>>> 5160023 (Update Rotate, Pan, Zoom, and Opacity(Opacity still has bug and fixxing rn))
+=======
+    </div> <script type="module" src="./index.js"></script>
+
+>>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
 </body>
 </html>

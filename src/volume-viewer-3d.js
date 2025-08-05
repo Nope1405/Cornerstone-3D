@@ -690,6 +690,7 @@ setActiveTool(toolName) {
     }
 
     /**
+<<<<<<< HEAD
      * Update volume opacity
      * @param {number} opacity - Opacity value (0-1)
      */
@@ -697,6 +698,203 @@ setActiveTool(toolName) {
 
     setVolumeOpacity(opacity) {
     this.volumeViewer?.setVolumeOpacity(opacity);
+=======
+     * Apply 3D preset with color points and window level
+     * @param {Object} preset - Preset configuration with colorPoints, windowLevel, and opacity
+     */
+    apply3DPreset(preset) {
+        if (!this.viewport || !this.currentVolumeData) {
+            console.warn('No volume available for preset application');
+            return;
+        }
+
+        try {
+            // 1. Apply window level first
+            if (preset.windowLevel) {
+                this.setWindowLevel(preset.windowLevel.width, preset.windowLevel.center);
+            }
+
+            // 2. Apply RGB color mapping using scalar values
+            if (preset.colorPoints && preset.colorPoints.length > 0) {
+                this.setRGBTransferFunction(preset.colorPoints);
+            }
+
+            // Apply global opacity if specified
+            if (preset.opacity !== undefined) {
+                this.setVolumeOpacity(preset.opacity);
+            }
+
+            // Render the changes
+            //this.viewport.render();
+            
+            console.log(`Applied 3D preset: ${preset.name}`);
+            
+        } catch (error) {
+            console.error('Error applying 3D preset:', error);
+        }
+    }
+
+    /**
+     * Apply custom preset using Cornerstone3D's volume properties
+     * @param {Object} preset - Custom preset configuration
+     */
+    applyCustomPreset(preset) {
+        try {
+            // Build transfer function points for Cornerstone3D
+            let transferFunctionPoints = [];
+            
+            if (preset.colorPoints && preset.colorPoints.length > 0) {
+                preset.colorPoints.forEach(point => {
+                    const { position, color } = point;
+                    // Convert position (0-1) to HU values (assuming CT data range)
+                    const huValue = (position - 0.5) * 4000; // -2000 to +2000 HU range
+                    
+                    transferFunctionPoints.push({
+                        value: huValue,
+                        opacity: color[3] || 0.1,
+                        color: [color[0], color[1], color[2]]
+                    });
+                });
+            }
+
+            // Apply the custom transfer function
+            if (transferFunctionPoints.length > 0) {
+                this.viewport.setProperties({
+                    transferFunctionPoints: transferFunctionPoints
+                });
+            }
+
+        } catch (error) {
+            console.error('Error applying custom preset:', error);
+        }
+    }
+
+    /**
+     * Update volume opacity using Cornerstone3D API
+     * @param {number} opacity - Opacity value (0-1)
+     */
+    setVolumeOpacity(opacity) {
+        if (!this.viewport || !this.currentVolumeData) {
+            console.warn('No volume available for opacity change');
+            return;
+        }
+
+        try {
+            // Use Cornerstone3D's volume properties API
+            this.viewport.setProperties({
+                globalOpacityMultiplier: opacity
+            });
+            
+            this.viewport.render();
+            console.log('Volume opacity set to:', opacity);
+            
+            // Update opacity display if exists
+            const opacityDisplay = document.getElementById('opacity-value');
+            if (opacityDisplay) {
+                opacityDisplay.textContent = Math.round(opacity * 100) + '%';
+            }
+            
+        } catch (error) {
+            console.error('Error setting volume opacity:', error);
+        }
+    }
+
+    /**
+     * Apply opacity preset
+     * @param {string} presetName - Name of the opacity preset
+     */
+    applyOpacityPreset(presetName) {
+        const opacityPresets = {
+            'default': 0.5,
+            'bone': 0.7,
+            'soft': 0.4,
+            'lung': 0.3,
+            'vessel': 0.8,
+            'transparent': 0.2,
+            'opaque': 0.9
+        };
+
+        const opacity = opacityPresets[presetName];
+        if (opacity !== undefined) {
+            this.setVolumeOpacity(opacity);
+            
+            // Update slider if exists
+            const opacitySlider = document.getElementById('opacity-slider');
+            if (opacitySlider) {
+                opacitySlider.value = opacity;
+            }
+        }
+    }
+
+    /**
+     * Set tissue-specific opacities using Cornerstone3D approach
+     * @param {Object} tissueOpacities - Object with tissue types and their opacity values
+     */
+    setTissueOpacities(tissueOpacities) {
+        if (!this.viewport || !this.currentVolumeData) {
+            console.warn('No volume available for tissue opacity adjustment');
+            return;
+        }
+
+        try {
+            // Define HU ranges for different tissues
+            const tissueRanges = {
+                bone: { min: 200, max: 2000 },
+                softtissue: { min: -100, max: 200 },
+                lung: { min: -1000, max: -100 },
+                vessel: { min: 100, max: 400 }
+            };
+            
+            // Build transfer function points for tissue-specific opacities
+            let transferFunctionPoints = [];
+            
+            Object.entries(tissueOpacities).forEach(([tissue, opacity]) => {
+                const range = tissueRanges[tissue];
+                if (range) {
+                    // Add points at range boundaries
+                    transferFunctionPoints.push({
+                        value: range.min,
+                        opacity: opacity,
+                        color: this.getTissueColor(tissue)
+                    });
+                    transferFunctionPoints.push({
+                        value: range.max,
+                        opacity: opacity,
+                        color: this.getTissueColor(tissue)
+                    });
+                }
+            });
+            
+            // Apply the tissue-specific transfer function
+            if (transferFunctionPoints.length > 0) {
+                this.viewport.setProperties({
+                    transferFunctionPoints: transferFunctionPoints
+                });
+                this.viewport.render();
+            }
+            
+            console.log('Applied tissue-specific opacities:', tissueOpacities);
+            
+        } catch (error) {
+            console.error('Error setting tissue opacities:', error);
+        }
+    }
+
+    /**
+     * Get default color for tissue type
+     * @param {string} tissue - Tissue type
+     * @returns {Array} RGB color array
+     */
+    getTissueColor(tissue) {
+        const tissueColors = {
+            bone: [1.0, 0.9, 0.8],
+            softtissue: [0.9, 0.7, 0.6],
+            lung: [0.4, 0.6, 0.8],
+            vessel: [0.8, 0.2, 0.2]
+        };
+        
+        return tissueColors[tissue] || [1.0, 1.0, 1.0];
+>>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
     }
 
     /**
@@ -932,6 +1130,153 @@ setActiveTool(toolName) {
             return null;
         }
     }
+<<<<<<< HEAD
+=======
+
+    /**
+     * Set window level (width and center)
+     * @param {number} width - Window width
+     * @param {number} center - Window center
+     */
+    setWindowLevel(width, center) {
+        if (!this.viewport || !this.currentVolumeData) {
+            console.warn('No volume available for window level adjustment');
+            return;
+        }
+
+        try {
+
+            // Lấy actors từ viewport
+            const actors = this.viewport.getActors();
+            if (actors && actors.length > 0) {
+                const volumeActor = actors[0]; // Lấy volume actor đầu tiên
+                console.log('Volume actor found:', volumeActor);
+                if (volumeActor && volumeActor.actor) {
+                    console.log('Setting window level on volume actor:', volumeActor);
+                    const property = volumeActor.actor.getProperty();
+
+                    // Truy cập ScalarOpacity transfer function theo VTK
+                    const scalarOpacity = property.getScalarOpacity(0);
+                    
+                    // Xóa tất cả các điểm cũ
+                    scalarOpacity.removeAllPoints();
+                    
+                    // Thêm các điểm mới cho window level
+                    const windowMin = center - width / 2;
+                    const windowMax = center + width / 2;
+                    
+                    // Tạo gradient opacity dựa trên window level
+                    scalarOpacity.addPoint(windowMin, 0.0);                // Bắt đầu window
+                    scalarOpacity.addPoint(windowMax, 1.0);                // Kết thúc window
+                    
+                    // Cập nhật lại opacity
+                    property.setScalarOpacity(0, scalarOpacity);
+
+                    this.viewport.render();
+                    
+                    console.log(`Window level: Width=${width}, Center=${center}`);
+                    
+                }
+            }
+            
+            
+        } catch (error) {
+            console.error('Error setting window level:', error);
+        }
+    }
+
+     /**
+     * Set RGB transfer function (color mapping)
+     * @param {Array} colorPoints - Array of {value, r, g, b} points
+     */
+    setRGBTransferFunction(colorPoints) {
+        if (!this.viewport || !this.currentVolumeData) {
+            console.warn('No volume available for color adjustment');
+            return;
+        }
+
+        try {
+            const actors = this.viewport.getActors();
+            if (actors && actors.length > 0) {
+                const volumeActor = actors[0];
+                
+                if (volumeActor && volumeActor.actor) {
+                    const property = volumeActor.actor.getProperty();
+
+                    if (property && property.getRGBTransferFunction) {
+                        const rgbTransferFunction = property.getRGBTransferFunction(0);
+                        
+                        // Xóa tất cả các điểm cũ
+                        rgbTransferFunction.removeAllPoints();
+                        
+                        // Thêm các điểm màu mới với scalar values
+                        colorPoints.forEach(point => {
+                            rgbTransferFunction.addRGBPoint(
+                                point.value,        // Scalar value (HU)
+                                point.color[0],     // Red
+                                point.color[1],     // Green
+                                point.color[2]      // Blue
+                            );
+                        });
+                        
+                        this.viewport.render();
+                        console.log('RGB transfer function applied:', colorPoints);
+                    }
+                }
+            }
+        } catch (error) {
+            console.error('Error setting RGB transfer function:', error);
+        }
+    }
+
+
+    /**
+     * Get current window level settings
+     * @returns {Object} Current window level {width, center}
+     */
+    getWindowLevel() {
+        if (!this.viewport || !this.currentVolumeData) {
+            return { width: 400, center: 50 };
+        }
+
+        try {
+            const properties = this.viewport.getProperties();
+            if (properties.voiRange) {
+                const { lower, upper } = properties.voiRange;
+                const width = upper - lower;
+                const center = lower + width / 2;
+                return { width, center };
+            }
+        } catch (error) {
+            console.error('Error getting window level:', error);
+        }
+
+        return { width: 400, center: 50 };
+    }
+
+    /**
+     * Apply window level preset
+     * @param {string} presetName - Preset name
+     */
+    applyWindowLevelPreset(presetName) {
+        const presets = {
+            'bone': { width: 2000, center: 300 },
+            'soft-tissue': { width: 400, center: 50 },
+            'lung': { width: 1500, center: -600 },
+            'brain': { width: 100, center: 50 },
+            'liver': { width: 150, center: 30 },
+            'mediastinum': { width: 350, center: 50 },
+            'abdomen': { width: 400, center: 60 },
+            'spine': { width: 400, center: 50 },
+            'angio': { width: 600, center: 100 }
+        };
+
+        const preset = presets[presetName];
+        if (preset) {
+            this.setWindowLevel(preset.width, preset.center);
+        }
+    }
+>>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
 }
 
 export default VolumeViewer3D;

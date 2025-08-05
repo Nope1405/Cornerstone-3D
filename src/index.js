@@ -85,10 +85,72 @@ document.getElementById('reset-opacity')?.addEventListener('click', () => {
     this.showSuccessMessage('Opacity reset to 50%');
 });
 
+<<<<<<< HEAD
+=======
+// Window Center slider event
+document.getElementById('window-center-slider')?.addEventListener('input', (e) => {
+    const center = parseFloat(e.target.value);
+    const width = parseFloat(document.getElementById('window-width-slider')?.value || 400);
+    this.setWindowLevel(width, center);
+    
+    // Update display
+    const centerDisplay = document.getElementById('window-center-value');
+    if (centerDisplay) centerDisplay.textContent = center.toString();
+});
+
+// Window Width slider event  
+document.getElementById('window-width-slider')?.addEventListener('input', (e) => {
+    const width = parseFloat(e.target.value);
+    const center = parseFloat(document.getElementById('window-center-slider')?.value || 50);
+    this.setWindowLevel(width, center);
+    
+    // Update display
+    const widthDisplay = document.getElementById('window-width-value');
+    if (widthDisplay) widthDisplay.textContent = width.toString();
+});
+
+// Window Level preset buttons
+const windowPresets = {
+    'bone': { width: 2000, center: 300 },
+    'soft-tissue': { width: 400, center: 50 },
+    'lung': { width: 1500, center: -600 },
+    'brain': { width: 100, center: 50 },
+    'liver': { width: 150, center: 30 },
+    'mediastinum': { width: 350, center: 50 }
+};
+
+Object.entries(windowPresets).forEach(([preset, values]) => {
+    document.getElementById(`window-${preset}`)?.addEventListener('click', () => {
+        this.setWindowLevel(values.width, values.center);
+        this.updateWindowLevelSliders(values.width, values.center);
+        this.showSuccessMessage(`Applied ${preset} window preset`);
+    });
+});
+
+// Reset window level button
+document.getElementById('reset-window-level')?.addEventListener('click', () => {
+    this.setWindowLevel(400, 50);
+    this.updateWindowLevelSliders(400, 50);
+    this.showSuccessMessage('Window level reset to default');
+});
+
+>>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
         document.getElementById('rendering-mode')?.addEventListener('change', (e) => {
             this.setRenderingMode(e.target.value);
         });
 
+<<<<<<< HEAD
+=======
+        // Thêm event listener cho 3D presets dropdown
+        document.getElementById('preset-selector')?.addEventListener('change', (e) => {
+            const presetName = e.target.value;
+            if (presetName && presetName !== 'default') {
+                this.apply3DPreset(presetName);
+                this.showSuccessMessage(`Applied ${presetName} preset`);
+            }
+        });
+
+>>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
         document.getElementById('reset-camera')?.addEventListener('click', () => {
             this.volumeViewer?.resetCamera();
             this.showSuccessMessage('Camera view reset');
@@ -180,6 +242,132 @@ document.getElementById('reset-opacity')?.addEventListener('click', () => {
         this.volumeViewer?.setRenderingMode(mode);
     }
 
+<<<<<<< HEAD
+=======
+    setWindowLevel(width, center) {
+        this.volumeViewer?.setWindowLevel(width, center);
+    }
+
+    updateWindowLevelSliders(width, center) {
+        const centerSlider = document.getElementById('window-center-slider');
+        const widthSlider = document.getElementById('window-width-slider');
+        const centerDisplay = document.getElementById('window-center-value');
+        const widthDisplay = document.getElementById('window-width-value');
+        
+        if (centerSlider) centerSlider.value = center;
+        if (widthSlider) widthSlider.value = width;
+        if (centerDisplay) centerDisplay.textContent = center.toString();
+        if (widthDisplay) widthDisplay.textContent = width.toString();
+    }
+
+    apply3DPreset(presetName) {
+        const presets = {
+  'ct-bone': {
+                name: 'CT Bone',
+                colorPoints: [
+                    { value: -1000, color: [0, 0, 0, 0] },        // Air - completely transparent
+                    { value: 200, color: [0.8, 0.6, 0.4, 0.1] },  // Bone start - light brown
+                    { value: 800, color: [1.0, 0.9, 0.8, 0.3] },  // Cortical bone - ivory
+                    { value: 2000, color: [1.0, 1.0, 1.0, 1.0] }  // Dense bone - white
+                ],
+                windowLevel: { width: 2000, center: 300 },
+                opacity: 0.7
+            },
+            'ct-soft-tissue': {
+                name: 'CT Soft Tissue',
+                colorPoints: [
+                    { value: -100, color: [0, 0, 0, 0] },          // Air/lung - transparent
+                    { value: 0, color: [0.6, 0.4, 0.3, 0.2] },    // Water - brown
+                    { value: 100, color: [0.9, 0.7, 0.6, 0.5] },  // Soft tissue - pink
+                    { value: 200, color: [1.0, 0.8, 0.7, 0.8] }   // Dense tissue - light pink
+                ],
+                windowLevel: { width: 400, center: 50 },
+                opacity: 0.6
+            },
+            'ct-lung': {
+                name: 'CT Lung',
+                colorPoints: [
+                    { value: -1000, color: [0, 0, 0, 0] },         // Air - transparent
+                    { value: -800, color: [0.2, 0.3, 0.6, 0.1] }, // Lung parenchyma - blue
+                    { value: -300, color: [0.4, 0.6, 0.8, 0.3] }, // Airways - light blue
+                    { value: 100, color: [0.8, 0.9, 1.0, 0.7] }   // Vessels/tissue - cyan
+                ],
+                windowLevel: { width: 1500, center: -600 },
+                opacity: 0.5
+            },
+            'ct-angiography': {
+                name: 'CT Angiography',
+                colorPoints: [
+                    { value: -100, color: [0, 0, 0, 0] },          // Background - transparent
+                    { value: 100, color: [0.3, 0.1, 0.1, 0.1] },  // Low enhancement - dark red
+                    { value: 300, color: [0.8, 0.2, 0.2, 0.4] },  // Vessels - red
+                    { value: 500, color: [1.0, 0.4, 0.4, 0.9] }   // High enhancement - bright red
+                ],
+                windowLevel: { width: 600, center: 100 },
+                opacity: 0.8
+            },
+            'mri-brain': {
+                name: 'MRI Brain',
+                colorPoints: [
+                    { value: 0, color: [0, 0, 0, 0] },             // CSF - transparent
+                    { value: 64, color: [0.2, 0.2, 0.4, 0.2] },   // Gray matter - dark blue
+                    { value: 153, color: [0.6, 0.6, 0.8, 0.5] },  // White matter - blue-gray
+                    { value: 255, color: [0.9, 0.9, 1.0, 0.8] }   // Bright areas - light gray
+                ],
+                windowLevel: { width: 255, center: 128 },
+                opacity: 0.7
+            },
+            'pet-scan': {
+                name: 'PET Scan',
+                colorPoints: [
+                    { value: 0, color: [0, 0, 0, 0] },             // No activity - transparent
+                    { value: 1500, color: [0, 0, 1, 0.3] },       // Low activity - blue
+                    { value: 3000, color: [0, 1, 0, 0.6] },       // Moderate activity - green
+                    { value: 4000, color: [1, 1, 0, 0.8] },       // High activity - yellow
+                    { value: 5000, color: [1, 0, 0, 1.0] }        // Maximum activity - red
+                ],
+                windowLevel: { width: 5000, center: 2500 },
+                opacity: 0.9
+            },
+            'contrast-enhanced': {
+                name: 'Contrast Enhanced',
+                colorPoints: [
+                    { value: -100, color: [0, 0, 0, 0] },          // Background - transparent
+                    { value: 50, color: [0.1, 0.1, 0.3, 0.1] },   // Low enhancement - dark blue
+                    { value: 200, color: [0.3, 0.5, 0.8, 0.4] },  // Moderate enhancement - blue
+                    { value: 400, color: [0.7, 0.8, 1.0, 0.7] },  // High enhancement - light blue
+                    { value: 600, color: [1.0, 1.0, 1.0, 1.0] }   // Maximum enhancement - white
+                ],
+                windowLevel: { width: 1000, center: 200 },
+                opacity: 0.75
+            }
+        };
+
+        const preset = presets[presetName];
+        if (preset && this.volumeViewer) {
+            // Apply color points and window level
+            this.volumeViewer.apply3DPreset(preset);
+            
+            // Update opacity slider if exists
+            const opacitySlider = document.getElementById('opacity-slider');
+            if (opacitySlider) {
+                opacitySlider.value = preset.opacity;
+            }
+            
+            // Update opacity display if exists
+            const opacityDisplay = document.getElementById('opacity-value');
+            if (opacityDisplay) {
+                opacityDisplay.textContent = Math.round(preset.opacity * 100) + '%';
+            }
+
+            // Update window level sliders if preset has window level
+            if (preset.windowLevel) {
+                this.updateWindowLevelSliders(preset.windowLevel.width, preset.windowLevel.center);
+            }
+        }
+    }
+
+>>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
     updateToolButtonStates(activeButton) {
         document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
         activeButton?.classList.add('active');
