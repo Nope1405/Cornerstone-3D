@@ -29,7 +29,8 @@ class VolumeViewer3D {
         this.toolGroup = null;
         this.isInitialized = false;
         this.currentVolumeData = null;
-    }
+        this.custom3DMeasurementTool = null;
+    }   
 
     /**
      * Initialize Cornerstone3D volume rendering engine and viewport
@@ -94,13 +95,20 @@ async initialize() {
 
         // Add viewport to tool group for interaction
         this.toolGroup.addViewport(this.viewportId, this.renderingEngineId);
-
+        viewportElement.addEventListener(csToolsEnums.Events.ANNOTATION_ADDED, () => {
+                this.renderingEngine.renderViewports([this.viewportId]);
+            });
         // Configure trackball rotation for unrestricted movement
         this.configureTrackballRotation();
-
+        this.initializeMeasurementTools();
+        // Initialize custom 3D measurement tool
+        this.custom3DMeasurementTool = new Custom3DMeasurementTool(
+        this.viewport, 
+        this.renderingEngine
+        );
         this.isInitialized = true;
         console.log('Cornerstone3D volume viewer initialized successfully');
-
+        
         // Show ready message
         this.showMessage('3D Volume Viewer ready - Upload DICOM files to begin');
 
@@ -124,6 +132,7 @@ registerTools() {
     }
 }
 
+
     /**
  * Setup tool group for 3D viewport interactions.
  * This function adds all tools to the group and sets up their initial states.
@@ -138,7 +147,6 @@ setupToolGroup() {
         try {
             ToolGroupManager.destroyToolGroup(this.toolGroupId);
         } catch (e) {
-            // Tool group doesn't exist, which is fine
             console.log('No existing tool group to destroy');
         }
         
@@ -146,24 +154,22 @@ setupToolGroup() {
         this.toolGroup = ToolGroupManager.createToolGroup(this.toolGroupId);
         console.log('Tool group created:', this.toolGroupId);
 
-        // Add tools to the group (tools must be registered first)
+        // Add tools to the group
         this.toolGroup.addTool(cornerstoneTools.TrackballRotateTool.toolName);
         this.toolGroup.addTool(cornerstoneTools.PanTool.toolName);
         this.toolGroup.addTool(cornerstoneTools.ZoomTool.toolName);
+        
         console.log('Tools added to group');
 
         // Set initial tool states
-        // Mouse wheel zoom is always available
         this.toolGroup.setToolActive(cornerstoneTools.ZoomTool.toolName, {
             bindings: [{ mouseButton: MouseBindings.Wheel }],
         });
 
-        // Set TrackballRotate as default active tool for primary mouse button
         this.toolGroup.setToolActive(cornerstoneTools.TrackballRotateTool.toolName, {
             bindings: [{ mouseButton: MouseBindings.Primary }],
         });
 
-        // Set other tools as passive initially
         this.toolGroup.setToolPassive(cornerstoneTools.PanTool.toolName);
 
         console.log('Tool group configured successfully with initial states');
@@ -172,6 +178,101 @@ setupToolGroup() {
         throw error;
     }
 }
+ setLengthToolActive(active) {
+        if (!this.custom3DMeasurementTool) {
+            console.warn('Custom measurement tool not initialized');
+            return false;
+        }
+
+        try {
+            if (active) {
+                // Deactivate other tools first
+                this.toolGroup.setToolPassive(cornerstoneTools.TrackballRotateTool.toolName);
+                
+                // Keep zoom active
+                this.toolGroup.setToolActive(cornerstoneTools.ZoomTool.toolName, {
+                    bindings: [{ mouseButton: cornerstoneTools.Enums.MouseBindings.Wheel }],
+                });
+                
+                // Activate custom measurement tool
+                this.custom3DMeasurementTool.activate();
+                
+                console.log('Custom 3D measurement tool activated');
+                return true;
+                
+            } else {
+                // Deactivate custom measurement tool
+                this.custom3DMeasurementTool.deactivate();
+                
+                // Reactivate rotation tool
+                this.toolGroup.setToolActive(cornerstoneTools.TrackballRotateTool.toolName, {
+                    bindings: [{ mouseButton: cornerstoneTools.Enums.MouseBindings.Primary }],
+                });
+                
+                console.log('Custom 3D measurement tool deactivated');
+                return true;
+            }
+            
+        } catch (error) {
+            console.error('Error setting measurement tool state:', error);
+            return false;
+        }
+    }
+clearAllMeasurements() {
+        if (!this.custom3DMeasurementTool) {
+            console.warn('Custom measurement tool not available');
+            return false;
+        }
+
+        try {
+            this.custom3DMeasurementTool.clearAll();
+            console.log('All measurements cleared from 3D viewport');
+            return true;
+            
+        } catch (error) {
+            console.error('Error clearing measurements:', error);
+            return false;
+        }
+    }
+
+    getAllMeasurements() {
+        if (!this.custom3DMeasurementTool) {
+            console.warn('Custom measurement tool not available');
+            return [];
+        }
+
+        try {
+            const measurements = this.custom3DMeasurementTool.getAllMeasurements();
+            console.log(`Found ${measurements.length} measurements in 3D viewport`);
+            return measurements;
+            
+        } catch (error) {
+            console.error('Error getting measurements:', error);
+            return [];
+        }
+    }
+
+    exportMeasurementsToJSON() {
+        try {
+            const measurements = this.getAllMeasurements();
+            const volumeInfo = this.getCurrentVolumeInfo();
+            
+            const exportData = {
+                timestamp: new Date().toISOString(),
+                volumeId: this.volumeId,
+                viewportId: this.viewportId,
+                volumeMetadata: volumeInfo?.metadata || {},
+                totalMeasurements: measurements.length,
+                measurements: measurements
+            };
+            
+            return JSON.stringify(exportData, null, 2);
+            
+        } catch (error) {
+            console.error('Error exporting measurements:', error);
+            return null;
+        }
+    }
 
     /**
      * Sets the active tool for the primary mouse button (left-click).
@@ -690,15 +791,6 @@ setActiveTool(toolName) {
     }
 
     /**
-<<<<<<< HEAD
-     * Update volume opacity
-     * @param {number} opacity - Opacity value (0-1)
-     */
-    // In the MedicalImagingApp class
-
-    setVolumeOpacity(opacity) {
-    this.volumeViewer?.setVolumeOpacity(opacity);
-=======
      * Apply 3D preset with color points and window level
      * @param {Object} preset - Preset configuration with colorPoints, windowLevel, and opacity
      */
@@ -781,8 +873,16 @@ setActiveTool(toolName) {
 
         try {
             // Use Cornerstone3D's volume properties API
+            const volumeId = this.volumeId;
+        const volume = cornerstone.cache.getVolume(volumeId);
+        
+        if (volume) {
+            // Cập nhật volume properties trực tiếp
             this.viewport.setProperties({
-                globalOpacityMultiplier: opacity
+                [volumeId]: {
+                    voiRange: this.viewport.getProperties()?.voiRange || { lower: -1000, upper: 1000 },
+                    globalOpacityMultiplier: opacity
+                }
             });
             
             this.viewport.render();
@@ -793,11 +893,12 @@ setActiveTool(toolName) {
             if (opacityDisplay) {
                 opacityDisplay.textContent = Math.round(opacity * 100) + '%';
             }
-            
-        } catch (error) {
-            console.error('Error setting volume opacity:', error);
         }
+        } catch (error) {
+        console.error('Error setting volume opacity:', error);
     }
+}
+
 
     /**
      * Apply opacity preset
@@ -894,7 +995,6 @@ setActiveTool(toolName) {
         };
         
         return tissueColors[tissue] || [1.0, 1.0, 1.0];
->>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
     }
 
     /**
@@ -1130,8 +1230,6 @@ setActiveTool(toolName) {
             return null;
         }
     }
-<<<<<<< HEAD
-=======
 
     /**
      * Set window level (width and center)
@@ -1276,7 +1374,842 @@ setActiveTool(toolName) {
             this.setWindowLevel(preset.width, preset.center);
         }
     }
->>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
+    /**
+ * Initialize measurement tools for 3D volume
+ */
+initializeMeasurementTools() {
+    try {
+        // Import Length tool from Cornerstone Tools
+        const { LengthTool } = cornerstoneTools;
+        
+        // Add Length tool to available tools
+        cornerstoneTools.addTool(LengthTool);
+        
+        // Add Length tool to the tool group
+        this.toolGroup.addTool(LengthTool.toolName);
+        
+        // Set it as passive initially
+        this.toolGroup.setToolPassive(LengthTool.toolName);
+        
+        console.log('Measurement tools initialized');
+        
+    } catch (error) {
+        console.error('Error initializing measurement tools:', error);
+    }
+}
+
+/**
+ * Enable/disable length measurement tool
+ * @param {boolean} enabled - Whether length measurement is enabled
+ */
+setLengthMeasurementEnabled(enabled) {
+    if (!this.toolGroup) {
+        console.warn('Tool group not initialized');
+        return;
+    }
+
+    try {
+        const { LengthTool } = cornerstoneTools;
+        const { MouseBindings } = cornerstoneTools.Enums;
+
+        if (enabled) {
+            // Set all other tools to passive
+            this.toolGroup.setToolPassive(cornerstoneTools.TrackballRotateTool.toolName);
+            this.toolGroup.setToolPassive(cornerstoneTools.PanTool.toolName);
+            
+            // Keep zoom on wheel
+            this.toolGroup.setToolActive(cornerstoneTools.ZoomTool.toolName, {
+                bindings: [{ mouseButton: MouseBindings.Wheel }],
+            });
+            
+            // Activate Length tool for primary mouse button
+            this.toolGroup.setToolActive(LengthTool.toolName, {
+                bindings: [{ mouseButton: MouseBindings.Primary }],
+            });
+            
+            console.log('Length measurement tool enabled');
+            
+        } else {
+            // Disable length tool and return to rotation
+            this.toolGroup.setToolPassive(LengthTool.toolName);
+            
+            // Re-enable rotation as default
+            this.toolGroup.setToolActive(cornerstoneTools.TrackballRotateTool.toolName, {
+                bindings: [{ mouseButton: MouseBindings.Primary }],
+            });
+            
+            console.log('Length measurement tool disabled');
+        }
+        
+    } catch (error) {
+        console.error('Error setting length measurement state:', error);
+    }
+}
+
+/**
+ * Clear all measurements from viewport
+ */
+clearMeasurements() {
+    if (!this.viewport) {
+        console.warn('No viewport available for clearing measurements');
+        return;
+    }
+
+    try {
+        // Get annotation manager
+        const { annotation } = cornerstoneTools;
+        
+        // Remove all annotations for this viewport
+        annotation.state.removeAllAnnotations();
+        
+        // Re-render viewport to reflect changes
+        this.viewport.render();
+        
+        console.log('All measurements cleared');
+        
+    } catch (error) {
+        console.error('Error clearing measurements:', error);
+    }
+}
+
+/**
+ * Get all current measurements
+ * @returns {Array} Array of measurement data
+ */
+getMeasurements() {
+    if (!this.viewport) {
+        console.warn('No viewport available');
+        return [];
+    }
+
+    try {
+        const { annotation } = cornerstoneTools;
+        const { LengthTool } = cornerstoneTools;
+        
+        // Get all length annotations for this viewport
+        const annotations = annotation.state.getAnnotations(LengthTool.toolName, this.viewportId);
+        
+        // Extract measurement data
+        const measurements = annotations.map((annotation, index) => {
+            const { data } = annotation;
+            return {
+                id: index + 1,
+                length: data.cachedStats?.length || 0,
+                unit: 'mm',
+                points: data.handles?.points || []
+            };
+        });
+        
+        return measurements;
+        
+    } catch (error) {
+        console.error('Error getting measurements:', error);
+        return [];
+    }
+}
+
+/**
+ * Export measurements to JSON
+ * @returns {string} JSON string of measurements
+ */
+exportMeasurements() {
+    try {
+        const measurements = this.getMeasurements();
+        const exportData = {
+            volumeId: this.volumeId,
+            timestamp: new Date().toISOString(),
+            measurements: measurements,
+            metadata: this.currentVolumeData?.metadata || {}
+        };
+        
+        return JSON.stringify(exportData, null, 2);
+        
+    } catch (error) {
+        console.error('Error exporting measurements:', error);
+        return null;
+    }
+}
+
 }
 
 export default VolumeViewer3D;
+// Thêm bên dưới:
+
+// Thay thế class Custom3DMeasurementTool trong volume-viewer-3d.js
+
+// Thay thế class Custom3DMeasurementTool trong volume-viewer-3d.js
+
+class Custom3DMeasurementTool {
+    constructor(viewport, renderingEngine) {
+        this.viewport = viewport;
+        this.renderingEngine = renderingEngine;
+        this.measurements = [];
+        this.isActive = false;
+        this.currentMeasurement = null;
+        this.clickCount = 0;
+        
+        // VTK objects for line widget
+        this.lineWidgets = [];
+        this.widgetManager = null;
+        this.setupEventHandlers();
+        this.initializeVTKWidgets();
+    }
+
+    initializeVTKWidgets() {
+        try {
+            // Get VTK renderer
+            const renderer = this.viewport.getRenderer();
+            if (!renderer) {
+                console.error('No renderer available for measurement tool');
+                return;
+            }
+
+            console.log('VTK widgets initialized for measurements');
+        } catch (error) {
+            console.error('Error initializing VTK widgets:', error);
+        }
+    }
+
+    setupEventHandlers() {
+        this.onMouseDown = this.onMouseDown.bind(this);
+        this.onMouseMove = this.onMouseMove.bind(this);
+        this.onMouseUp = this.onMouseUp.bind(this);
+    }
+
+    activate() {
+        if (this.isActive) return;
+        
+        this.isActive = true;
+        const element = this.viewport.getCanvas();
+        
+        element.addEventListener('mousedown', this.onMouseDown);
+        element.addEventListener('mousemove', this.onMouseMove);
+        element.addEventListener('mouseup', this.onMouseUp);
+        
+        // Change cursor
+        element.style.cursor = 'crosshair';
+        
+        console.log('3D Measurement tool activated');
+    }
+
+    deactivate() {
+        if (!this.isActive) return;
+        
+        this.isActive = false;
+        const element = this.viewport.getCanvas();
+        
+        element.removeEventListener('mousedown', this.onMouseDown);
+        element.removeEventListener('mousemove', this.onMouseMove);
+        element.removeEventListener('mouseup', this.onMouseUp);
+        
+        // Reset cursor
+        element.style.cursor = 'default';
+        
+        // Complete any pending measurement
+        if (this.currentMeasurement) {
+            this.completeMeasurement();
+        }
+        
+        console.log('3D Measurement tool deactivated');
+    }
+
+    onMouseDown(event) {
+        if (!this.isActive) return;
+        
+        event.preventDefault();
+        const worldPos = this.getWorldPositionFromEvent(event);
+        if (!worldPos) return;
+
+        console.log('Mouse down at world position:', worldPos);
+
+        if (!this.currentMeasurement) {
+            // Start new measurement
+            this.startMeasurement(worldPos);
+        } else {
+            // Complete measurement
+            this.addSecondPoint(worldPos);
+            this.completeMeasurement();
+        }
+    }
+
+    onMouseMove(event) {
+        if (!this.isActive || !this.currentMeasurement) return;
+        
+        const worldPos = this.getWorldPositionFromEvent(event);
+        if (!worldPos) return;
+
+        // Update preview line
+        this.updatePreviewLine(worldPos);
+    }
+
+    onMouseUp(event) {
+        // Handle mouse up if needed
+    }
+
+    // FIX: Improved world position picking
+    getWorldPositionFromEvent(event) {
+        try {
+            const canvas = this.viewport.getCanvas();
+            const renderer = this.viewport.getRenderer();
+            
+            if (!canvas || !renderer) return null;
+
+            const rect = canvas.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+
+            // Convert to normalized device coordinates
+            const normalizedX = (2.0 * x / canvas.clientWidth) - 1.0;
+            const normalizedY = 1.0 - (2.0 * y / canvas.clientHeight);
+
+            // Get camera for ray casting
+            const camera = this.viewport.getCamera();
+            if (!camera) return null;
+
+            // Calculate world position using camera projection
+            const worldPos = this.screenToWorldWithCamera(normalizedX, normalizedY, camera);
+            
+            console.log('Picked world position:', worldPos);
+            return worldPos;
+
+        } catch (error) {
+            console.error('Error picking world position:', error);
+            return null;
+        }
+    }
+
+    // FIX: Better screen to world conversion using Cornerstone3D camera
+    screenToWorldWithCamera(normalizedX, normalizedY, camera) {
+        try {
+            // Cornerstone3D camera properties
+            const position = camera.position || [0, 0, 100];
+            const focalPoint = camera.focalPoint || [0, 0, 0];
+            const viewUp = camera.viewUp || [0, 1, 0];
+            
+            console.log('Camera properties:', { position, focalPoint, viewUp });
+            
+            // Calculate camera coordinate system
+            const forward = [
+                focalPoint[0] - position[0],
+                focalPoint[1] - position[1],
+                focalPoint[2] - position[2]
+            ];
+            
+            // Normalize forward vector
+            const forwardLength = Math.sqrt(forward[0]**2 + forward[1]**2 + forward[2]**2);
+            if (forwardLength === 0) return null;
+            
+            forward[0] /= forwardLength;
+            forward[1] /= forwardLength;
+            forward[2] /= forwardLength;
+            
+            // Calculate right vector (cross product of forward and up)
+            const right = [
+                forward[1] * viewUp[2] - forward[2] * viewUp[1],
+                forward[2] * viewUp[0] - forward[0] * viewUp[2],
+                forward[0] * viewUp[1] - forward[1] * viewUp[0]
+            ];
+            
+            // Normalize right vector
+            const rightLength = Math.sqrt(right[0]**2 + right[1]**2 + right[2]**2);
+            if (rightLength === 0) return null;
+            
+            right[0] /= rightLength;
+            right[1] /= rightLength;
+            right[2] /= rightLength;
+            
+            // Recalculate up vector to ensure orthogonality
+            const up = [
+                right[1] * forward[2] - right[2] * forward[1],
+                right[2] * forward[0] - right[0] * forward[2],
+                right[0] * forward[1] - right[1] * forward[0]
+            ];
+
+            // Calculate distance from camera to focal point
+            const distance = Math.sqrt(
+                (position[0] - focalPoint[0])**2 +
+                (position[1] - focalPoint[1])**2 +
+                (position[2] - focalPoint[2])**2
+            );
+
+            // Use a reasonable scale factor for 3D volume
+            const scale = distance * 0.5; // Adjust this based on your volume size
+
+            // Calculate world position on the focal plane
+            const worldX = focalPoint[0] + right[0] * normalizedX * scale + up[0] * normalizedY * scale;
+            const worldY = focalPoint[1] + right[1] * normalizedX * scale + up[1] * normalizedY * scale;
+            const worldZ = focalPoint[2] + right[2] * normalizedX * scale + up[2] * normalizedY * scale;
+
+            return [worldX, worldY, worldZ];
+
+        } catch (error) {
+            console.error('Error in screen to world conversion:', error);
+            return null;
+        }
+    }
+
+    startMeasurement(startPoint) {
+        this.currentMeasurement = {
+            id: Date.now(),
+            startPoint: [...startPoint],
+            endPoint: [...startPoint], // Initially same as start point
+            length: 0,
+            lineActor: null,
+            sphereActors: [],
+            textElement: null
+        };
+
+        this.createMeasurementActors(this.currentMeasurement);
+        console.log('Started measurement at:', startPoint);
+    }
+
+    addSecondPoint(endPoint) {
+        if (!this.currentMeasurement) return;
+        
+        this.currentMeasurement.endPoint = [...endPoint];
+        
+        // FIX: Ensure distance calculation is done properly
+        const distance = this.calculateDistance(
+            this.currentMeasurement.startPoint,
+            this.currentMeasurement.endPoint
+        );
+        
+        this.currentMeasurement.length = distance;
+        
+        console.log('Second point added:', endPoint, 'Distance:', distance);
+        
+        this.updateMeasurementActors(this.currentMeasurement);
+    }
+
+    updatePreviewLine(currentPoint) {
+        if (!this.currentMeasurement) return;
+        
+        this.currentMeasurement.endPoint = [...currentPoint];
+        
+        // FIX: Recalculate distance each time
+        const distance = this.calculateDistance(
+            this.currentMeasurement.startPoint,
+            this.currentMeasurement.endPoint
+        );
+        
+        this.currentMeasurement.length = distance;
+        
+        this.updateMeasurementActors(this.currentMeasurement);
+        this.viewport.render();
+    }
+
+    completeMeasurement() {
+        if (!this.currentMeasurement) return;
+        
+        // FIX: Final distance calculation
+        const finalDistance = this.calculateDistance(
+            this.currentMeasurement.startPoint,
+            this.currentMeasurement.endPoint
+        );
+        
+        this.currentMeasurement.length = finalDistance;
+        
+        // Update the display one more time with final values
+        this.updateMeasurementActors(this.currentMeasurement);
+        
+        // Add to measurements array
+        this.measurements.push({...this.currentMeasurement});
+        
+        console.log(`Measurement completed: ${finalDistance.toFixed(2)} mm`);
+        
+        // Reset current measurement
+        this.currentMeasurement = null;
+        
+        // Trigger update event
+        this.onMeasurementComplete();
+    }
+
+    createMeasurementActors(measurement) {
+        try {
+            const renderer = this.viewport.getRenderer();
+            if (!renderer) return;
+
+            // Create line actor
+            this.createLineActor(measurement);
+            
+            // Create sphere actors for endpoints
+            this.createSphereActors(measurement);
+            
+            // Create text overlay for measurement display
+            this.createMeasurementOverlay(measurement);
+            
+        } catch (error) {
+            console.error('Error creating measurement actors:', error);
+        }
+    }
+
+    createLineActor(measurement) {
+        try {
+            const renderer = this.viewport.getRenderer();
+            
+            // Create simple line geometry manually
+            if (window.vtk && window.vtk.Common && window.vtk.Common.DataModel) {
+                const { vtkPolyData } = window.vtk.Common.DataModel;
+                const { vtkPoints, vtkCellArray } = window.vtk.Common.Core;
+                const { vtkActor, vtkMapper } = window.vtk.Rendering.Core;
+                
+                // Create points
+                const points = vtkPoints.newInstance();
+                points.insertNextPoint(...measurement.startPoint);
+                points.insertNextPoint(...measurement.endPoint);
+                
+                // Create line connectivity
+                const lines = vtkCellArray.newInstance();
+                lines.insertNextCell([0, 1]); // Connect points 0 and 1
+                
+                // Create polydata
+                const polyData = vtkPolyData.newInstance();
+                polyData.setPoints(points);
+                polyData.setLines(lines);
+                
+                // Create mapper and actor
+                const mapper = vtkMapper.newInstance();
+                mapper.setInputData(polyData);
+                
+                const actor = vtkActor.newInstance();
+                actor.setMapper(mapper);
+                
+                // Set line properties
+                const property = actor.getProperty();
+                property.setColor(0, 1, 0); // Green color
+                property.setLineWidth(3);
+                
+                renderer.addActor(actor);
+                measurement.lineActor = actor;
+                measurement.polyData = polyData; // Store for updates
+                
+                console.log('Line actor created successfully');
+            }
+        } catch (error) {
+            console.error('Error creating line actor:', error);
+        }
+    }
+
+    createSphereActors(measurement) {
+        try {
+            if (window.vtk && window.vtk.Filters && window.vtk.Filters.Sources) {
+                const { vtkSphereSource } = window.vtk.Filters.Sources;
+                const { vtkActor, vtkMapper } = window.vtk.Rendering.Core;
+                const renderer = this.viewport.getRenderer();
+                
+                // Create spheres for start and end points
+                [measurement.startPoint, measurement.endPoint].forEach((point, index) => {
+                    const sphereSource = vtkSphereSource.newInstance({
+                        radius: 1.5,
+                        center: point
+                    });
+                    
+                    const mapper = vtkMapper.newInstance();
+                    mapper.setInputConnection(sphereSource.getOutputPort());
+                    
+                    const actor = vtkActor.newInstance();
+                    actor.setMapper(mapper);
+                    
+                    const property = actor.getProperty();
+                    property.setColor(1, 0.8, 0); // Yellow color for endpoints
+                    
+                    renderer.addActor(actor);
+                    measurement.sphereActors.push({
+                        actor: actor,
+                        source: sphereSource
+                    });
+                });
+            }
+        } catch (error) {
+            console.error('Error creating sphere actors:', error);
+        }
+    }
+
+    // FIX: Improved text overlay creation and update
+    createMeasurementOverlay(measurement) {
+        try {
+            const canvas = this.viewport.getCanvas();
+            const container = canvas.parentElement;
+            
+            // Ensure overlay container exists
+            if (!container.querySelector('.measurement-overlay-container')) {
+                const overlayContainer = document.createElement('div');
+                overlayContainer.className = 'measurement-overlay-container';
+                overlayContainer.style.cssText = `
+                    position: absolute;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    pointer-events: none;
+                    z-index: 100;
+                `;
+                container.appendChild(overlayContainer);
+            }
+            
+            // Calculate midpoint for text placement
+            const midPoint = [
+                (measurement.startPoint[0] + measurement.endPoint[0]) / 2,
+                (measurement.startPoint[1] + measurement.endPoint[1]) / 2,
+                (measurement.startPoint[2] + measurement.endPoint[2]) / 2
+            ];
+            
+            // Create text element
+            const textElement = document.createElement('div');
+            textElement.className = 'measurement-text';
+            textElement.style.cssText = `
+                position: absolute;
+                background: rgba(0, 0, 0, 0.8);
+                color: #00ff00;
+                padding: 3px 8px;
+                border-radius: 4px;
+                font-size: 12px;
+                font-weight: bold;
+                font-family: 'Segoe UI', Arial, sans-serif;
+                white-space: nowrap;
+                transform: translate(-50%, -50%);
+                border: 1px solid #00ff00;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            `;
+            
+            // FIX: Initialize with current length
+            textElement.textContent = `${measurement.length.toFixed(1)} mm`;
+            
+            const overlayContainer = container.querySelector('.measurement-overlay-container');
+            overlayContainer.appendChild(textElement);
+            
+            // Store reference for updates
+            measurement.textElement = textElement;
+            measurement.worldPosition = midPoint;
+            
+            // Update position
+            this.updateTextPosition(measurement);
+            
+        } catch (error) {
+            console.error('Error creating measurement overlay:', error);
+        }
+    }
+
+    // FIX: Improved actor updates
+    updateMeasurementActors(measurement) {
+        try {
+            // Update line actor
+            if (measurement.lineActor && measurement.polyData) {
+                const points = measurement.polyData.getPoints();
+                points.setPoint(0, ...measurement.startPoint);
+                points.setPoint(1, ...measurement.endPoint);
+                points.modified();
+                measurement.polyData.modified();
+            }
+            
+            // Update sphere positions
+            if (measurement.sphereActors.length >= 2) {
+                [measurement.startPoint, measurement.endPoint].forEach((point, index) => {
+                    if (measurement.sphereActors[index] && measurement.sphereActors[index].source) {
+                        measurement.sphereActors[index].source.setCenter(...point);
+                        measurement.sphereActors[index].source.modified();
+                    }
+                });
+            }
+            
+            // FIX: Update text with current length
+            if (measurement.textElement) {
+                measurement.textElement.textContent = `${measurement.length.toFixed(1)} mm`;
+                
+                // Update midpoint position
+                const midPoint = [
+                    (measurement.startPoint[0] + measurement.endPoint[0]) / 2,
+                    (measurement.startPoint[1] + measurement.endPoint[1]) / 2,
+                    (measurement.startPoint[2] + measurement.endPoint[2]) / 2
+                ];
+                measurement.worldPosition = midPoint;
+                
+                this.updateTextPosition(measurement);
+            }
+            
+        } catch (error) {
+            console.error('Error updating measurement actors:', error);
+        }
+    }
+
+    updateTextPosition(measurement) {
+        if (!measurement.textElement || !measurement.worldPosition) return;
+        
+        try {
+            const screenPos = this.worldToScreen(measurement.worldPosition);
+            if (screenPos) {
+                measurement.textElement.style.left = `${screenPos.x}px`;
+                measurement.textElement.style.top = `${screenPos.y}px`;
+            }
+        } catch (error) {
+            console.error('Error updating text position:', error);
+        }
+    }
+
+    worldToScreen(worldPos) {
+        try {
+            const camera = this.viewport.getCamera();
+            const canvas = this.viewport.getCanvas();
+            
+            if (!camera || !canvas || !worldPos) return null;
+
+            // Use Cornerstone3D camera properties
+            const position = camera.position || [0, 0, 100];
+            const focalPoint = camera.focalPoint || [0, 0, 0];
+            const viewUp = camera.viewUp || [0, 1, 0];
+            
+            // Calculate camera coordinate system
+            const forward = [
+                focalPoint[0] - position[0],
+                focalPoint[1] - position[1],
+                focalPoint[2] - position[2]
+            ];
+            
+            const forwardLength = Math.sqrt(forward[0]**2 + forward[1]**2 + forward[2]**2);
+            if (forwardLength === 0) return null;
+            
+            forward[0] /= forwardLength;
+            forward[1] /= forwardLength;
+            forward[2] /= forwardLength;
+            
+            const right = [
+                forward[1] * viewUp[2] - forward[2] * viewUp[1],
+                forward[2] * viewUp[0] - forward[0] * viewUp[2],
+                forward[0] * viewUp[1] - forward[1] * viewUp[0]
+            ];
+            
+            const rightLength = Math.sqrt(right[0]**2 + right[1]**2 + right[2]**2);
+            if (rightLength === 0) return null;
+            
+            right[0] /= rightLength;
+            right[1] /= rightLength;
+            right[2] /= rightLength;
+            
+            const up = [
+                right[1] * forward[2] - right[2] * forward[1],
+                right[2] * forward[0] - right[0] * forward[2],
+                right[0] * forward[1] - right[1] * forward[0]
+            ];
+            
+            // Vector from focal point to world position
+            const toPoint = [
+                worldPos[0] - focalPoint[0],
+                worldPos[1] - focalPoint[1],
+                worldPos[2] - focalPoint[2]
+            ];
+            
+            // Project onto screen plane
+            const rightDot = toPoint[0] * right[0] + toPoint[1] * right[1] + toPoint[2] * right[2];
+            const upDot = toPoint[0] * up[0] + toPoint[1] * up[1] + toPoint[2] * up[2];
+            
+            // Get distance for scaling
+            const distance = Math.sqrt(
+                (position[0] - focalPoint[0])**2 +
+                (position[1] - focalPoint[1])**2 +
+                (position[2] - focalPoint[2])**2
+            );
+            
+            // Use reasonable scale
+            const scale = distance * 0.5;
+            
+            // Convert to screen coordinates
+            const screenX = canvas.clientWidth / 2 + (rightDot / scale) * (canvas.clientWidth / 2);
+            const screenY = canvas.clientHeight / 2 - (upDot / scale) * (canvas.clientHeight / 2);
+            
+            return { x: screenX, y: screenY };
+            
+        } catch (error) {
+            console.error('Error converting world to screen:', error);
+            return null;
+        }
+    }
+
+    // FIX: Proper distance calculation
+    calculateDistance(point1, point2) {
+        if (!point1 || !point2) return 0;
+        
+        const dx = point2[0] - point1[0];
+        const dy = point2[1] - point1[1];
+        const dz = point2[2] - point1[2];
+        
+        const distance = Math.sqrt(dx*dx + dy*dy + dz*dz);
+        
+        console.log(`Distance calculation: ${point1} to ${point2} = ${distance}`);
+        
+        return distance;
+    }
+
+    clearAll() {
+        const renderer = this.viewport.getRenderer();
+        if (!renderer) return;
+
+        // Remove all measurement actors
+        this.measurements.forEach(measurement => {
+            if (measurement.lineActor) {
+                renderer.removeActor(measurement.lineActor);
+            }
+            measurement.sphereActors.forEach(sphereData => {
+                if (sphereData.actor) {
+                    renderer.removeActor(sphereData.actor);
+                }
+            });
+            if (measurement.textElement && measurement.textElement.parentNode) {
+                measurement.textElement.parentNode.removeChild(measurement.textElement);
+            }
+        });
+        
+        // Clear current measurement
+        if (this.currentMeasurement) {
+            if (this.currentMeasurement.lineActor) {
+                renderer.removeActor(this.currentMeasurement.lineActor);
+            }
+            this.currentMeasurement.sphereActors.forEach(sphereData => {
+                if (sphereData.actor) {
+                    renderer.removeActor(sphereData.actor);
+                }
+            });
+            if (this.currentMeasurement.textElement && this.currentMeasurement.textElement.parentNode) {
+                this.currentMeasurement.textElement.parentNode.removeChild(this.currentMeasurement.textElement);
+            }
+        }
+        
+        this.measurements = [];
+        this.currentMeasurement = null;
+        
+        this.viewport.render();
+        console.log('All measurements cleared');
+    }
+
+    getAllMeasurements() {
+        return this.measurements.map((m, index) => ({
+            id: index + 1,
+            length: m.length.toFixed(2),
+            unit: 'mm',
+            startPoint: m.startPoint,
+            endPoint: m.endPoint
+        }));
+    }
+
+    onMeasurementComplete() {
+        // Dispatch custom event
+        const event = new CustomEvent('measurementComplete', {
+            detail: { measurements: this.getAllMeasurements() }
+        });
+        document.dispatchEvent(event);
+        
+        // Update UI if measurement panel exists
+        this.updateMeasurementPanel();
+    }
+
+    updateMeasurementPanel() {
+        const measurementList = document.getElementById('measurement-list');
+        if (measurementList) {
+            const measurements = this.getAllMeasurements();
+            measurementList.innerHTML = measurements.map(m => 
+                `<div class="measurement-item">
+                    <span>Measurement ${m.id}: ${m.length} ${m.unit}</span>
+                </div>`
+            ).join('');
+        }
+    }
+}

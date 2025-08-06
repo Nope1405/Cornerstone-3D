@@ -360,8 +360,6 @@ body {
     padding: 1rem;
     margin: 1rem;
     text-align: center;
-<<<<<<< HEAD
-=======
 }
 
 .control-select {
@@ -473,5 +471,25 @@ body {
 
 .reset-btn:hover {
     background: #c0392b;
->>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
+}
+.measurement-overlay-container {
+    position: absolute ;
+    top: 0 ;
+    left: 0;
+    width: 100% ;
+    height: 100% ;
+    pointer-events: none ;
+    z-index: 100 ;
+}
+
+.measurement-text {
+    background: rgba(0, 0, 0, 0.8);
+    color: #00ff00 ;
+    padding: 2px 6px ;
+    border-radius: 3px ;
+    font-size: 12px ;
+    font-weight: bold ;
+    font-family: Arial, sans-serif ;
+    white-space: nowrap ;
+    border: 1px solid #00ff00 ;
 }

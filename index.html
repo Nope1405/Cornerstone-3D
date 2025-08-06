@@ -1,8 +1,10 @@
+<script src="https://unpkg.com/vtk.js"></script>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
     <title>Medical 3D Volume Imaging Tool</title>
 </head>
 <body>
@@ -29,6 +31,8 @@
                         <button id="pan-tool" class="tool-btn">Pan</button>
                         <button id="zoom-tool" class="tool-btn">Zoom</button>
                         <button id="opacity-tool" class="tool-btn">Opacity</button>
+                        <button id="length-tool" class="tool-btn">Length</button>
+                        <button id="clear-measurements" class="tool-btn"> Clear</button>
                     </div>
                     
                     <div class="volume-controls">
@@ -141,17 +145,6 @@
                     </label>
                 </div>
                 
-<<<<<<< HEAD
-                <div class="instructions">
-                    <p><strong>3D Interaction:</strong></p>
-                    <ul>
-                        <li><strong>Left click + drag:</strong> Rotate volume in any direction</li>
-                        <li><strong>Right click + drag:</strong> Zoom in/out</li>
-                        <li><strong>Mouse wheel:</strong> Zoom in/out</li>
-                        <li><strong>Middle click + drag:</strong> Pan view</li>
-                        <li><strong>Shift + Left drag:</strong> Pan view</li>
-                    </ul>
-=======
                 <div class="control-group">
                     <label for="preset-selector">3D Presets:</label>
                     <select id="preset-selector" class="control-select">
@@ -203,22 +196,12 @@
                         <button id="window-mediastinum" class="preset-btn">Mediastinum</button>
                     </div>
                     <button id="reset-window-level" class="control-btn reset-btn">Reset</button>
->>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
                 </div>
             </div>
         </main>
         
-
-<<<<<<< HEAD
-<<<<<<< HEAD
-    </div>
-=======
+            <script src="https://unpkg.com/vtk.js"></script>
     </div> <script type="module" src="./index.js"></script>
 
->>>>>>> 5160023 (Update Rotate, Pan, Zoom, and Opacity(Opacity still has bug and fixxing rn))
-=======
-    </div> <script type="module" src="./index.js"></script>
-
->>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
 </body>
 </html>

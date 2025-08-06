@@ -51,7 +51,7 @@ class MedicalImagingApp {
        // Thêm vào phương thức setupEventListeners() trong index.js
 
 // Opacity slider event
-document.getElementById('opacity-slider')?.addEventListener('input', (e) => {
+    document.getElementById('opacity-slider')?.addEventListener('input', (e) => {
     const opacity = parseFloat(e.target.value);
     this.volumeViewer?.setVolumeOpacity(opacity);
 });
@@ -85,8 +85,6 @@ document.getElementById('reset-opacity')?.addEventListener('click', () => {
     this.showSuccessMessage('Opacity reset to 50%');
 });
 
-<<<<<<< HEAD
-=======
 // Window Center slider event
 document.getElementById('window-center-slider')?.addEventListener('input', (e) => {
     const center = parseFloat(e.target.value);
@@ -134,13 +132,10 @@ document.getElementById('reset-window-level')?.addEventListener('click', () => {
     this.showSuccessMessage('Window level reset to default');
 });
 
->>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
         document.getElementById('rendering-mode')?.addEventListener('change', (e) => {
             this.setRenderingMode(e.target.value);
         });
 
-<<<<<<< HEAD
-=======
         // Thêm event listener cho 3D presets dropdown
         document.getElementById('preset-selector')?.addEventListener('change', (e) => {
             const presetName = e.target.value;
@@ -150,7 +145,6 @@ document.getElementById('reset-window-level')?.addEventListener('click', () => {
             }
         });
 
->>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
         document.getElementById('reset-camera')?.addEventListener('click', () => {
             this.volumeViewer?.resetCamera();
             this.showSuccessMessage('Camera view reset');
@@ -165,7 +159,78 @@ document.getElementById('reset-window-level')?.addEventListener('click', () => {
             this.volumeViewer?.setRotationEnabled(e.target.checked);
             this.showSuccessMessage(e.target.checked ? 'Rotation enabled' : 'Rotation disabled');
         });
+     document.getElementById('length-tool')?.addEventListener('click', (e) => {
+        const button = e.target;
+        const isActive = button.classList.contains('active');
         
+        if (isActive) {
+            // Deactivate length tool
+            const success = this.volumeViewer?.setLengthToolActive(false);
+            if (success) {
+                button.classList.remove('active');
+                button.textContent = 'Length Tool';
+                this.showSuccessMessage('Length tool deactivated - Click and drag to rotate');
+            }
+        } else {
+            // Activate length tool
+            const success = this.volumeViewer?.setLengthToolActive(true);
+            if (success) {
+                // Update UI
+                this.updateToolButtonStates(button);
+                button.classList.add('active');
+                button.textContent = 'Length Tool (Active)';
+                this.showSuccessMessage('Length tool activated - Click and drag to measure distances');
+            } else {
+                this.showErrorMessage('Failed to activate length tool');
+            }
+        }
+    });
+
+    // Clear measurements button
+    document.getElementById('clear-measurements')?.addEventListener('click', () => {
+        const success = this.volumeViewer?.clearAllMeasurements();
+        if (success) {
+            this.showSuccessMessage('All measurements cleared');
+        } else {
+            this.showErrorMessage('Failed to clear measurements');
+        }
+    });
+
+    // Export measurements button
+    document.getElementById('export-measurements')?.addEventListener('click', () => {
+        const measurements = this.volumeViewer?.exportMeasurementsToJSON();
+        if (measurements) {
+            // Create download
+            const blob = new Blob([measurements], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `3d_measurements_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            this.showSuccessMessage('Measurements exported successfully');
+        } else {
+            this.showErrorMessage('No measurements to export or export failed');
+        }
+    });
+
+    // Show measurements info button
+    document.getElementById('show-measurements')?.addEventListener('click', () => {
+        const measurements = this.volumeViewer?.getAllMeasurements();
+        if (measurements && measurements.length > 0) {
+            let info = `Found ${measurements.length} measurement(s):\n\n`;
+            measurements.forEach(m => {
+                info += `${m.id}. Length: ${m.length} ${m.unit}\n`;
+            });
+            alert(info);
+        } else {
+            this.showErrorMessage('No measurements found');
+        }
+    });
+
         ['anterior', 'posterior', 'left', 'right', 'superior', 'inferior'].forEach(view => {
             document.getElementById(`view-${view}`)?.addEventListener('click', () => {
                 this.volumeViewer?.setPresetView(view);
@@ -242,8 +307,6 @@ document.getElementById('reset-window-level')?.addEventListener('click', () => {
         this.volumeViewer?.setRenderingMode(mode);
     }
 
-<<<<<<< HEAD
-=======
     setWindowLevel(width, center) {
         this.volumeViewer?.setWindowLevel(width, center);
     }
@@ -367,7 +430,6 @@ document.getElementById('reset-window-level')?.addEventListener('click', () => {
         }
     }
 
->>>>>>> bca024e21b12616e826ad04a327a3959359e92ae
     updateToolButtonStates(activeButton) {
         document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
         activeButton?.classList.add('active');
@@ -382,10 +444,83 @@ document.getElementById('reset-window-level')?.addEventListener('click', () => {
             case 'z': e.preventDefault(); this.setActiveTool('Zoom', document.getElementById('zoom-tool')); break;
             case 'o': e.preventDefault(); document.getElementById('opacity-tool')?.click(); break;
             case 'f': e.preventDefault(); this.resetView(); break;
+              case 'l': 
+            e.preventDefault(); 
+            document.getElementById('length-tool')?.click(); 
+            break;
             case '1': e.preventDefault(); this.setRenderingMode('VR'); break;
             case '2': e.preventDefault(); this.setRenderingMode('MIP'); break;
             case '3': e.preventDefault(); this.setRenderingMode('MinIP'); break;
         }
+    }
+    showMeasurementsInfo() {
+    const measurements = this.volumeViewer?.getAllMeasurements();
+    if (!measurements || measurements.length === 0) {
+        this.showErrorMessage('No measurements found');
+        return;
+    }
+
+    // Tạo popup hiển thị thông tin measurements
+    const popup = document.createElement('div');
+    popup.style.cssText = `
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: white;
+        padding: 2rem;
+        border-radius: 8px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        z-index: 3000;
+        max-width: 400px;
+        max-height: 500px;
+        overflow-y: auto;
+    `;
+
+    let content = `<h3 style="margin-top: 0; color: #333;">3D Measurements (${measurements.length})</h3>`;
+    measurements.forEach(m => {
+        content += `
+            <div style="margin-bottom: 1rem; padding: 0.5rem; background: #f5f5f5; border-radius: 4px;">
+                <strong>Measurement ${m.id}</strong><br>
+                Length: <span style="color: #007bff; font-weight: bold;">${m.length} ${m.unit}</span>
+            </div>
+        `;
+    });
+
+    content += `
+        <div style="text-align: center; margin-top: 1.5rem;">
+            <button onclick="this.parentElement.parentElement.remove()" 
+                    style="padding: 0.5rem 1rem; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                Close
+            </button>
+        </div>
+    `;
+
+    popup.innerHTML = content;
+    document.body.appendChild(popup);
+}
+
+// Override setActiveTool để handle length tool properly
+setActiveTool(toolName, buttonElement) {
+    // Nếu length tool đang active, deactivate nó trước
+    const lengthButton = document.getElementById('length-tool');
+    if (lengthButton && lengthButton.classList.contains('active')) {
+        this.volumeViewer?.setLengthToolActive(false);
+        lengthButton.classList.remove('active');
+        lengthButton.textContent = 'Length Tool';
+    }
+
+    this.updateToolButtonStates(buttonElement);
+
+    let viewerTool = {
+        Rotate: 'TrackballRotate',
+        Pan: 'Pan',
+        Zoom: 'Zoom'
+    }[toolName];
+
+    if (viewerTool) {
+        this.volumeViewer?.setActiveTool(viewerTool);
+    }
     }
 
     resetView() {
