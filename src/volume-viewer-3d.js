@@ -1538,7 +1538,6 @@ export default VolumeViewer3D;
 // Thay thế class Custom3DMeasurementTool trong volume-viewer-3d.js
 
 // Thay thế class Custom3DMeasurementTool trong volume-viewer-3d.js
-
 class Custom3DMeasurementTool {
     constructor(viewport, renderingEngine) {
         this.viewport = viewport;
@@ -1563,7 +1562,9 @@ class Custom3DMeasurementTool {
                 console.error('No renderer available for measurement tool');
                 return;
             }
-
+            this.picker = vtk.Rendering.Core.vtkCellPicker.newInstance();
+            this.picker.setTolerance(0.001);
+            
             console.log('VTK widgets initialized for measurements');
         } catch (error) {
             console.error('Error initializing VTK widgets:', error);
@@ -1646,39 +1647,30 @@ class Custom3DMeasurementTool {
         // Handle mouse up if needed
     }
 
-    // FIX: Improved world position picking
     getWorldPositionFromEvent(event) {
         try {
             const canvas = this.viewport.getCanvas();
             const renderer = this.viewport.getRenderer();
-            
-            if (!canvas || !renderer) return null;
 
             const rect = canvas.getBoundingClientRect();
             const x = event.clientX - rect.left;
-            const y = event.clientY - rect.top;
+            const y = rect.height - (event.clientY - rect.top); // VTK dùng bottom-left gốc tọa độ
 
-            // Convert to normalized device coordinates
-            const normalizedX = (2.0 * x / canvas.clientWidth) - 1.0;
-            const normalizedY = 1.0 - (2.0 * y / canvas.clientHeight);
+            this.picker.pick([x, y, 0], renderer);
+            const worldPos = this.picker.getPickPosition();
 
-            // Get camera for ray casting
-            const camera = this.viewport.getCamera();
-            if (!camera) return null;
+            if (!worldPos || worldPos.length !== 3 || isNaN(worldPos[0])) {
+                return null;
+            }
 
-            // Calculate world position using camera projection
-            const worldPos = this.screenToWorldWithCamera(normalizedX, normalizedY, camera);
-            
-            console.log('Picked world position:', worldPos);
+            console.log('Picked real surface position:', worldPos);
             return worldPos;
-
         } catch (error) {
-            console.error('Error picking world position:', error);
+            console.error('Error using picker:', error);
             return null;
         }
     }
 
-    // FIX: Better screen to world conversion using Cornerstone3D camera
     screenToWorldWithCamera(normalizedX, normalizedY, camera) {
         try {
             // Cornerstone3D camera properties
@@ -1768,7 +1760,7 @@ class Custom3DMeasurementTool {
         
         this.currentMeasurement.endPoint = [...endPoint];
         
-        // FIX: Ensure distance calculation is done properly
+        // Calculate distance
         const distance = this.calculateDistance(
             this.currentMeasurement.startPoint,
             this.currentMeasurement.endPoint
@@ -1786,7 +1778,7 @@ class Custom3DMeasurementTool {
         
         this.currentMeasurement.endPoint = [...currentPoint];
         
-        // FIX: Recalculate distance each time
+        // Recalculate distance
         const distance = this.calculateDistance(
             this.currentMeasurement.startPoint,
             this.currentMeasurement.endPoint
@@ -1801,7 +1793,7 @@ class Custom3DMeasurementTool {
     completeMeasurement() {
         if (!this.currentMeasurement) return;
         
-        // FIX: Final distance calculation
+        // Final distance calculation
         const finalDistance = this.calculateDistance(
             this.currentMeasurement.startPoint,
             this.currentMeasurement.endPoint
@@ -1843,48 +1835,47 @@ class Custom3DMeasurementTool {
         }
     }
 
+    // FIX: Sửa lỗi tạo line actor
     createLineActor(measurement) {
         try {
             const renderer = this.viewport.getRenderer();
-            
-            // Create simple line geometry manually
-            if (window.vtk && window.vtk.Common && window.vtk.Common.DataModel) {
-                const { vtkPolyData } = window.vtk.Common.DataModel;
-                const { vtkPoints, vtkCellArray } = window.vtk.Common.Core;
-                const { vtkActor, vtkMapper } = window.vtk.Rendering.Core;
-                
-                // Create points
-                const points = vtkPoints.newInstance();
-                points.insertNextPoint(...measurement.startPoint);
-                points.insertNextPoint(...measurement.endPoint);
-                
-                // Create line connectivity
-                const lines = vtkCellArray.newInstance();
-                lines.insertNextCell([0, 1]); // Connect points 0 and 1
-                
-                // Create polydata
-                const polyData = vtkPolyData.newInstance();
-                polyData.setPoints(points);
-                polyData.setLines(lines);
-                
-                // Create mapper and actor
-                const mapper = vtkMapper.newInstance();
-                mapper.setInputData(polyData);
-                
-                const actor = vtkActor.newInstance();
-                actor.setMapper(mapper);
-                
-                // Set line properties
-                const property = actor.getProperty();
-                property.setColor(0, 1, 0); // Green color
-                property.setLineWidth(3);
-                
-                renderer.addActor(actor);
-                measurement.lineActor = actor;
-                measurement.polyData = polyData; // Store for updates
-                
-                console.log('Line actor created successfully');
+            const vtk = window.vtk;
+            if (!vtk || !renderer) {
+                console.error('VTK or renderer not available');
+                return;
             }
+
+            const points = vtk.Common.Core.vtkPoints.newInstance();
+            points.setData([
+                ...measurement.startPoint,
+                ...measurement.endPoint,
+            ], 3);
+
+            const lines = vtk.Common.Core.vtkCellArray.newInstance({
+                values: new Uint16Array([2, 0, 1]),
+            });
+
+            const polyData = vtk.Common.DataModel.vtkPolyData.newInstance();
+            polyData.setPoints(points);
+            polyData.setLines(lines);
+
+            const mapper = vtk.Rendering.Core.vtkMapper.newInstance();
+            mapper.setInputData(polyData);
+
+            const actor = vtk.Rendering.Core.vtkActor.newInstance();
+            actor.setMapper(mapper);
+            actor.getProperty().setColor(0, 1, 0); // màu xanh lá
+            actor.getProperty().setLineWidth(3);
+
+            renderer.addActor(actor);
+
+            // FIX: Sử dụng đúng renderer để render
+            this.viewport.render(); // Thay vì this.renderer.render()
+
+            // Lưu vào measurement
+            measurement.lineActor = actor;
+            measurement.polyData = polyData;
+            
         } catch (error) {
             console.error('Error creating line actor:', error);
         }
@@ -1892,22 +1883,21 @@ class Custom3DMeasurementTool {
 
     createSphereActors(measurement) {
         try {
-            if (window.vtk && window.vtk.Filters && window.vtk.Filters.Sources) {
-                const { vtkSphereSource } = window.vtk.Filters.Sources;
-                const { vtkActor, vtkMapper } = window.vtk.Rendering.Core;
+            const vtk = window.vtk;
+            if (vtk && vtk.Filters && vtk.Filters.Sources) {
                 const renderer = this.viewport.getRenderer();
                 
                 // Create spheres for start and end points
                 [measurement.startPoint, measurement.endPoint].forEach((point, index) => {
-                    const sphereSource = vtkSphereSource.newInstance({
+                    const sphereSource = vtk.Filters.Sources.vtkSphereSource.newInstance({
                         radius: 1.5,
                         center: point
                     });
                     
-                    const mapper = vtkMapper.newInstance();
+                    const mapper = vtk.Rendering.Core.vtkMapper.newInstance();
                     mapper.setInputConnection(sphereSource.getOutputPort());
                     
-                    const actor = vtkActor.newInstance();
+                    const actor = vtk.Rendering.Core.vtkActor.newInstance();
                     actor.setMapper(mapper);
                     
                     const property = actor.getProperty();
@@ -1919,13 +1909,14 @@ class Custom3DMeasurementTool {
                         source: sphereSource
                     });
                 });
+                
+                this.viewport.render();
             }
         } catch (error) {
             console.error('Error creating sphere actors:', error);
         }
     }
 
-    // FIX: Improved text overlay creation and update
     createMeasurementOverlay(measurement) {
         try {
             const canvas = this.viewport.getCanvas();
@@ -1972,7 +1963,7 @@ class Custom3DMeasurementTool {
                 box-shadow: 0 2px 4px rgba(0,0,0,0.3);
             `;
             
-            // FIX: Initialize with current length
+            // Initialize with current length
             textElement.textContent = `${measurement.length.toFixed(1)} mm`;
             
             const overlayContainer = container.querySelector('.measurement-overlay-container');
@@ -1990,7 +1981,7 @@ class Custom3DMeasurementTool {
         }
     }
 
-    // FIX: Improved actor updates
+    // FIX: Cải thiện việc cập nhật actors
     updateMeasurementActors(measurement) {
         try {
             // Update line actor
@@ -2000,6 +1991,9 @@ class Custom3DMeasurementTool {
                 points.setPoint(1, ...measurement.endPoint);
                 points.modified();
                 measurement.polyData.modified();
+                
+                // FIX: Đảm bảo render được gọi đúng cách
+                this.viewport.render();
             }
             
             // Update sphere positions
@@ -2012,7 +2006,7 @@ class Custom3DMeasurementTool {
                 });
             }
             
-            // FIX: Update text with current length
+            // Update text with current length
             if (measurement.textElement) {
                 measurement.textElement.textContent = `${measurement.length.toFixed(1)} mm`;
                 
@@ -2124,7 +2118,6 @@ class Custom3DMeasurementTool {
         }
     }
 
-    // FIX: Proper distance calculation
     calculateDistance(point1, point2) {
         if (!point1 || !point2) return 0;
         
