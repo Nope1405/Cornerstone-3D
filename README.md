@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Medical 3D Volume Imaging Tool
 
 Advanced 3D volume rendering application built with Cornerstone3D for medical imaging visualization.
@@ -193,3 +194,7 @@ MIT License - feel free to use this for research and educational purposes.
 - Ensure all dependencies are properly installed
 - Try with known-good DICOM test files
 - Clear browser cache if experiencing issues
+=======
+# Cornerstone-3D-
+A project for showing 3d slice for patients
+>>>>>>> b6f6e43eeed1dc6e1e26dc601a18527b4c4a5f2a
