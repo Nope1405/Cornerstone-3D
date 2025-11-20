@@ -9,6 +9,10 @@ import * as dicomParser from 'dicom-parser';
 
 class DicomLoader {
     constructor() {
+        // Add cornerstone check from file 1
+        if (!cornerstone.imageLoader) {
+            throw new Error('Cornerstone not properly initialized');
+        }
         this.initializeDicomLoader();
     }
 
@@ -35,62 +39,39 @@ class DicomLoader {
      * @returns {Promise<Object>} Promise resolving to image data and metadata
      */
     async loadDicomFile(file) {
-        return new Promise((resolve, reject) => {
-            if (!file) {
-                reject(new Error('No file provided'));
-                return;
+        // Thêm logging để debug
+        console.log('Starting to load file:', file);
+    
+        try {
+            // Kiểm tra file
+            if (!file || !this.isDicomFile(file)) {
+                throw new Error('Invalid DICOM file');
             }
 
-            if (!this.isDicomFile(file)) {
-                reject(new Error('Invalid DICOM file'));
-                return;
-            }
-
-            console.log('Loading DICOM file:', file.name);
-
-            const fileReader = new FileReader();
+            const arrayBuffer = await file.arrayBuffer();
+            const byteArray = new Uint8Array(arrayBuffer);
             
-            fileReader.onload = (event) => {
-                try {
-                    const arrayBuffer = event.target.result;
-                    const byteArray = new Uint8Array(arrayBuffer);
-                    
-                    // Create a blob URL for the DICOM file
-                    const blob = new Blob([byteArray], { type: 'application/dicom' });
-                    const imageId = cornerstoneDICOMImageLoader.wadouri.fileManager.add(blob);
-                    
-                    console.log('Created image ID:', imageId);
-                    
-                    // Load the image
-                    cornerstone.imageLoader.loadImage(imageId).then((image) => {
-                        console.log('Image loaded successfully:', image);
-                        
-                        // Extract metadata
-                        const metadata = this.extractMetadata(image);
-                        
-                        resolve({
-                            image: image,
-                            imageId: imageId,
-                            metadata: metadata,
-                            fileName: file.name
-                        });
-                    }).catch((error) => {
-                        console.error('Error loading image:', error);
-                        reject(new Error(`Failed to load DICOM image: ${error.message}`));
-                    });
-                    
-                } catch (error) {
-                    console.error('Error processing file:', error);
-                    reject(new Error(`Failed to process DICOM file: ${error.message}`));
-                }
+            // Log kích thước file
+            console.log('File size:', byteArray.length, 'bytes');
+            
+            // Tạo blob URL
+            const blob = new Blob([byteArray], { type: 'application/dicom' });
+            const imageId = cornerstoneDICOMImageLoader.wadouri.fileManager.add(blob);
+            
+            // Load ảnh
+            const image = await cornerstone.imageLoader.loadImage(imageId);
+            const metadata = this.extractMetadata(image);
+            
+            return {
+                image,
+                imageId,
+                metadata,
+                fileName: file.name
             };
-            
-            fileReader.onerror = () => {
-                reject(new Error('Failed to read file'));
-            };
-            
-            fileReader.readAsArrayBuffer(file);
-        });
+        } catch (error) {
+            console.error('Error in loadDicomFile:', error);
+            throw error;
+        }
     }
 
     /**
@@ -166,7 +147,8 @@ class DicomLoader {
             windowCenter: image.windowCenter || 'Unknown',
             windowWidth: image.windowWidth || 'Unknown',
             intercept: image.intercept || 0,
-            slope: image.slope || 1
+            slope: image.slope || 1,
+            instanceNumber: 0 // Add this line
         };
 
         try {
@@ -203,6 +185,11 @@ class DicomLoader {
                     } else {
                         metadata.pixelSpacing = spacing.toString();
                     }
+                }
+
+                // Add instanceNumber extraction from file 1
+                if (generalImageModule && generalImageModule.instanceNumber) {
+                    metadata.instanceNumber = parseInt(generalImageModule.instanceNumber, 10);
                 }
             }
             
